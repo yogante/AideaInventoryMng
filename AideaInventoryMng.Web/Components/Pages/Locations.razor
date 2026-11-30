@@ -93,6 +93,11 @@
                                             @onclick="() => OpenEditForm(location)">
                                             編集
                                         </button>
+
+                                        <button class="btn btn-outline-danger btn-sm ms-2"
+                                                @onclick="() => OpenDeleteConfirm(location)">
+                                            削除
+                                        </button>
                                     </td>
                                 </tr>
                             }
@@ -215,6 +220,7 @@
     
     </div>
 }
+
 <!-- ロケーション編集モーダル -->
 @if (_isEditModalVisible )
 {
@@ -337,7 +343,89 @@
     </div>
 }
 
-@if (_isCreateModalVisible || _isEditModalVisible || _isSuccessModalVisible)
+<!---削除モーダル->
+@if (_isDeleteModalVisible)
+{
+    <div class="modal fade show d-block"
+         tabindex="1"
+         role="dialog"
+         aria-modal="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">ロケーション削除確認</h5>
+                        
+                    <button type="button"
+                            class="btn-close"
+                            @onclick="CloseDeleteModal"
+                            disabled="@_isDeleting">
+                    </button>
+                </div>
+
+                <div class="modal-body">
+                    
+                    <p>以下のロケーションを削除しますか？</p>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">倉庫ID</label>
+                        <input type="text"
+                               class="form-control"
+                               value="@_deleteWarehouseId"
+                               readonly />
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">ロケーションコード</label>
+                        <input type="text"
+                               class="form-control"
+                               value="@_deleteLocationCode"
+                               readonly />
+                       
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label">ロケーション名</label>
+                        <input type="text"
+                               class="form-control"
+                               value="@_deleteLocationName"
+                               readonly />
+                    </div>
+
+                    <div class="alert alert-warning mb-0">
+                        このロケーションは論理削除され、通常のロケーション一覧に表示されなくなります。
+                    </div>
+
+                    @if (!string.IsNullOrEmpty(_deleteErrorMessage))
+                    {
+                        <div class="alert alert-danger mt-3 mb-0">
+                            @_deleteErrorMessage
+                        </div>
+                            
+                    }
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary"
+                            @onclick="CloseDeleteModal"
+                            disabled="@_isDeleting">
+                        キャンセル
+                    </button>
+
+                    <button class="btn btn-danger"
+                            @onclick="DeleteLocationAsync"
+                            disabled="@_isDeleting">
+                        @(_isDeleting ? "削除中..." : "削除する")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+        
+}
+
+@if (_isCreateModalVisible || _isEditModalVisible 
+|| _isSuccessModalVisible || _isDeleteModalVisible)
 {
     <div class="modal-backdrop fade show"></div>
 }
@@ -352,13 +440,20 @@
     private string _editLocationCode = string.Empty;
     private string _editLocationName = string.Empty;
 
+    private long _deleteLocationId;
+    private int _deleteVersion;
+    private long? _deleteWarehouseId;
+    private string _deleteLocationCode = string.Empty;
+    private string _deleteLocationName = string.Empty;
+
+
     private List<WarehouseResponse> _warehouses = new();
     private long? _selectedWarehouseId = null;
 
     private string _searchText = string.Empty;
     private bool _isLoading = true;
     private bool _isUpdating = false;
-
+    private bool _isDeleting = false;
 
     private string _createErrorMessage = string.Empty;
     private string _errorMessage = string.Empty;
@@ -366,6 +461,7 @@
     private string? _locationCodeError;
     private string? _locationNameError;
     private string? _editErrorMessage;
+    private string _deleteErrorMessage = string.Empty;
     private string _successMessage = string.Empty;
     private string _successTitle = string.Empty;
 
@@ -375,6 +471,11 @@
     private bool _isCreateModalVisible = false;
     private bool _isEditModalVisible = false;
     private bool _isSuccessModalVisible = false;
+    private bool _isDeleteModalVisible = false;
+
+
+
+
 
     protected override async Task OnInitializedAsync()
     {
@@ -608,7 +709,7 @@
 
             if(response.IsSuccessStatusCode){
                 CloseEditModal();
-                
+
                 await LoadLocations();
 
                 _successTitle = "更新完了";
@@ -658,6 +759,95 @@
         }
     }
 
+    private async Task DeleteLocationAsync()
+    {
+        try
+        {
+            _deleteErrorMessage = string.Empty;
+            _isDeleting = true;
+
+            // Location更新APIを呼び出す
+            var response = await Http.DeleteAsync(
+                $"api/Locations/{_deleteLocationId}");
+
+            // 対象が存在しない
+            if(response.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                _deleteErrorMessage =
+                    "対象のLocationが見つかりません。ロケーション一覧を再読み込みしてください。";
+                return;
+            }
+
+            // 削除できない、または競合が発生した（HTTP 409）
+            if (response.StatusCode == System.Net.HttpStatusCode.Conflict)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+
+                try
+                {
+                    using var document = JsonDocument.Parse(errorContent);
+
+                    if (document.RootElement.TryGetProperty("message", out var messageElement))
+                    {
+                        _deleteErrorMessage = messageElement.GetString()
+                        ?? "ロケーションを削除できませんでした。";
+                    }
+                    else if (document.RootElement.TryGetProperty("detail", out var detailElement))
+                    {
+                        _deleteErrorMessage = detailElement.GetString()
+                            ?? "ロケーションを削除できませんでした。";
+                    }
+                    else
+                    {
+                        _deleteErrorMessage = "ロケーションを削除できませんでした。";
+                    }
+
+                }
+                catch (JsonException)
+                {
+                    _deleteErrorMessage = "ロケーションを削除できませんでした。";
+                }
+                return;
+
+            }
+
+            // その他のエラー
+            if(!response.IsSuccessStatusCode)
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+
+                _deleteErrorMessage =
+                $"ロケーション削除に失敗しました。HTTP {(int)response.StatusCode}: {errorContent}";
+
+                return;
+
+            }
+
+            // 削除成功（HTTP 204）
+            if (response.IsSuccessStatusCode)
+            {
+                // 削除確認モーダルを閉じる
+                _isDeleteModalVisible = false;
+
+                // 商品一覧を再取得
+                await  LoadLocations();
+
+                _successTitle = "削除完了";
+                _successMessage = "ロケーションの削除が完了しました。";
+                _isSuccessModalVisible = true;
+            }        
+        }
+        catch (HttpRequestException ex)
+        {
+            _deleteErrorMessage = 
+               $"ロケーション削除APIとの通信に失敗しました。詳細：{ex.Message}";
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+    }
+
 
     private void OpenEditForm(LocationResponse location)
     {
@@ -672,7 +862,22 @@
 
     }
 
+    private void OpenDeleteConfirm(LocationResponse location)
+    {
+        // 削除対象の商品情報をセット
+        _deleteLocationId = location.Id;
+        _deleteVersion = location.Version;
+        _deleteWarehouseId = location.WarehouseId;
+        _deleteLocationCode = location.LocationCode;
+        _deleteLocationName = location.LocationName;
 
+        _deleteErrorMessage = string.Empty;
+
+        // 削除確認モーダルを表示
+        _isDeleteModalVisible = true;
+
+
+    }
 
 
     private void OpenCreateModal()
@@ -715,5 +920,12 @@
         _isSuccessModalVisible = false;
         _successTitle = string.Empty;
         _successMessage = string.Empty;
+    }
+
+    private void CloseDeleteModal()
+    {
+        _isDeleteModalVisible = false;
+        _deleteErrorMessage = string.Empty;
+         
     }
 }
