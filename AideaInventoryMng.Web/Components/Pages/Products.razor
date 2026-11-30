@@ -261,88 +261,88 @@
         role="dialog"
         aria-modal="true">
 
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
+            <div class="modal-dialog modal-dialog-centered">
+                <div class="modal-content">
 
-                <div class="modal-header">
-                    <h5 class="modal-title">商品編集</h5>
-                    <button type="button"
-                        class="btn-close"
-                    @onclick="CloseEditModal">
-                    </button>
-                </div>
+                    <div class="modal-header">
+                        <h5 class="modal-title">商品編集</h5>
+                        <button type="button"
+                            class="btn-close"
+                        @onclick="CloseEditModal">
+                        </button>
+                    </div>
 
 
-                <div class="modal-body">
+                    <div class="modal-body">
 
-                    <div class="mb-3">
-                        <label class="form-label">商品コード</label>
-                        <input type="text"
-                            class="form-control"
-                            value="@_editProductCode" 
-                            readonly/>
+                        <div class="mb-3">
+                            <label class="form-label">商品コード</label>
+                            <input type="text"
+                                class="form-control"
+                                value="@_editProductCode" 
+                                readonly/>
                        
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">商品名</label>
-                        <input type="text"
-                            class="form-control"
-                            maxlength="200"
-                            @bind="@_editProductName"/>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">単価</label>
-                        <input type="number"
-                            class="form-control"
-                            min="0"
-                            step=".01"
-                            @bind="@_editPrice"/>
-                    </div>
-
-                    <div class="mb-3">
-                        <label class="form-label">単位</label>
-                        <input type="text"
-                            class="form-control"
-                            maxlength="20"
-                            @bind="@_editUnit"/>
                         </div>
 
-                    <div class="mb-3">
-                        <label class="form-label">最低在庫数</label>
-                        <input type="number"
-                            class="form-control"
-                            min="0"
-                            step="1"
-                            @bind="@_editMinStockQuantity"/>
+                        <div class="mb-3">
+                            <label class="form-label">商品名</label>
+                            <input type="text"
+                                class="form-control"
+                                maxlength="200"
+                                @bind="@_editProductName"/>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">単価</label>
+                            <input type="number"
+                                class="form-control"
+                                min="0"
+                                step=".01"
+                                @bind="@_editPrice"/>
+                        </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">単位</label>
+                            <input type="text"
+                                class="form-control"
+                                maxlength="20"
+                                @bind="@_editUnit"/>
+                            </div>
+
+                        <div class="mb-3">
+                            <label class="form-label">最低在庫数</label>
+                            <input type="number"
+                                class="form-control"
+                                min="0"
+                                step="1"
+                                @bind="@_editMinStockQuantity"/>
+                        </div>
+
                     </div>
 
-                </div>
+                    @if (!string.IsNullOrEmpty(_editErrorMessage))
+                    {
+                        <div class="alert alert-danger" role="alert">
+                            @_editErrorMessage
+                        </div>
+                    }
 
-                @if (!string.IsNullOrEmpty(_editErrorMessage))
-                {
-                    <div class="alert alert-danger" role="alert">
-                        @_editErrorMessage
+                    <div class="modal-footer">
+                        <button class="btn btn-secondary"
+                                @onclick="CloseEditModal">
+                            キャンセル
+                        </button>
+
+                        <button class="btn btn-primary" 
+                               @onclick="UpdateProductAsync"
+                               disabled ="@_isUpdating">
+                                @(_isUpdating ? "更新中..." : "更新")
+                        </button>
                     </div>
-                }
 
-                <div class="modal-footer">
-                    <button class="btn btn-secondary"
-                            @onclick="CloseEditModal">
-                        キャンセル
-                    </button>
-
-                    <button class="btn btn-primary" 
-                           @onclick="UpdateProductAsync"
-                           disabled ="@_isUpdating">
-                            @(_isUpdating ? "更新中..." : "更新")
-                    </button>
                 </div>
 
             </div>
-
-        </div>
 
         </div>
         
@@ -461,7 +461,10 @@
     </div>
     
 }
-
+@if (_isCreateFormVisible || _isEditModalVisible)
+{
+    <div class="modal-backdrop fade show"></div>
+}
 @code {
     private List<ProductResponse> _products = new();
 

@@ -78,6 +78,7 @@
                                 <th>倉庫名</th>
                                 <th>ロケーションコード</th>
                                 <th>ロケーション名</th>
+                                <th>操作</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -87,8 +88,13 @@
                                     <td>@location.WarehouseName</td>
                                     <td>@location.LocationCode</td>
                                     <td>@location.LocationName</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-primary"
+                                            @onclick="() => OpenEditForm(location)">
+                                            編集
+                                        </button>
+                                    </td>
                                 </tr>
-                                
                             }
                         </tbody>
                     </table>
@@ -208,29 +214,167 @@
         </div>
     
     </div>
-    <div class="modal-backdrop fade show"></div>
-
 }
+<!-- ロケーション編集モーダル -->
+@if (_isEditModalVisible )
+{
+    <div class="modal fade show d-block"
+         tabindex="-1"
+         role="dialog"
+         aria-modal="true">
+
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">ロケーション編集</h5>
+                    <button type="button"
+                            class="btn-close"
+                            @onclick="CloseEditModal">
+                    </button>
+                </div>
+
+
+                <div class="modal-body">
+
+                    <!-- 倉庫 -->
+                    <div class="mb-3">
+                        <label class="form-label">倉庫</label>
+                        <select class="form-select" @bind="_editWarehouseId">
+                            <option value="">倉庫を選択してください</option>
+                            @foreach (var warehouse in _warehouses)
+                            {
+                                <option value="@warehouse.Id">
+                                    @warehouse.Name (@warehouse.Code)
+                                </option>
+                            }
+                        </select>
+                    </div>
+
+                    <!-- ロケーションコード -->
+                    <div class="mb-3">
+                        <label class="form-label">ロケーションコード</label>
+                        <input type="text"
+                               class="form-control"
+                               maxlength="30"
+                               @bind="_editLocationCode" />
+                    </div>
+
+ 
+
+                    <!-- ロケーション名 -->
+
+                    <div class="mb-3">
+                        <label class="form-label">ロケーション名</label>
+                        <input type="text"
+                               class="form-control"
+                               maxlength="100"
+                               @bind="@_editLocationName" />
+                    </div>
+                    
+                    @if (!string.IsNullOrEmpty(_editErrorMessage))
+                    {
+                        <div class="alert alert-danger" role="alert">
+                            @_editErrorMessage
+                        </div>
+                    }
+
+                </div>
+
+  
+                <div class="modal-footer">
+                    <button class="btn btn-secondary"
+                            @onclick="CloseEditModal">
+                        キャンセル
+                    </button>
+
+                    <button class="btn btn-primary"
+                            @onclick="UpdateLocationAsync"
+                            disabled="@_isUpdating">
+                        @(_isUpdating ? "更新中..." : "更新")
+                    </button>
+                </div>
+
+            </div>
+
+        </div>
+
+    </div>
+}
+
+<!-- 更新成功モーダル -->
+@if (_isSuccessModalVisible)
+{
+    <div class="modal fade show d-block"
+         tabindex="-1"
+         role="dialog"
+         aria-modal="true">
+
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+
+                <div class="modal-header">
+                    <h5 class="modal-title">@_successTitle</h5>
+                    <button type="button"
+                            class="btn-close"
+                            @onclick="CloseSuccessModal">
+                    </button>
+                </div>
+
+                <div class="modal-body text-center">
+                    <p class="mb-0">@_successMessage</p>
+                </div>
+
+                <div class="modal-footer">
+                    <button class="btn btn-dark"
+                            @onclick="CloseSuccessModal">
+                        閉じる
+                    </button>
+                </div>
+
+            </div>
+        </div>
+    </div>
+}
+
+@if (_isCreateModalVisible || _isEditModalVisible || _isSuccessModalVisible)
+{
+    <div class="modal-backdrop fade show"></div>
+}
+
 @code {
     private List<LocationResponse> _locations = new();
     private List<LocationResponse> _filteredLocations = new();
+
+    private long _editLocationId;
+    private int _editVersion;
+    private long? _editWarehouseId;
+    private string _editLocationCode = string.Empty;
+    private string _editLocationName = string.Empty;
 
     private List<WarehouseResponse> _warehouses = new();
     private long? _selectedWarehouseId = null;
 
     private string _searchText = string.Empty;
     private bool _isLoading = true;
+    private bool _isUpdating = false;
+
 
     private string _createErrorMessage = string.Empty;
     private string _errorMessage = string.Empty;
     private string? _warehouseError;
     private string? _locationCodeError;
     private string? _locationNameError;
+    private string? _editErrorMessage;
+    private string _successMessage = string.Empty;
+    private string _successTitle = string.Empty;
 
     private string _locationCode = string.Empty;
     private string _locationName = string.Empty;
 
     private bool _isCreateModalVisible = false;
+    private bool _isEditModalVisible = false;
+    private bool _isSuccessModalVisible = false;
 
     protected override async Task OnInitializedAsync()
     {
@@ -366,6 +510,10 @@
                 CloseCreateModal();
 
                 await LoadLocations();
+
+                _successTitle = "登録完了";
+                _successMessage = "ロケーションの登録が完了しました。";
+                _isSuccessModalVisible = true;
             }
             else
             {
@@ -376,7 +524,7 @@
                     using var document = JsonDocument.Parse(errorContent);
 
                     if (document.RootElement.TryGetProperty(
-                      "message", out var messageElement))
+                            "message", out var messageElement))
                     {
 
                         _createErrorMessage =
@@ -405,10 +553,147 @@
     }
 
 
+    private async Task UpdateLocationAsync()
+    {
+        _editErrorMessage = null;
+        // 入力チェック
+        if (_editWarehouseId == null)
+        {
+            _editErrorMessage = "倉庫を選択してください。";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_editLocationCode))
+        {
+            _editErrorMessage = "ロケーションコードを入力してください。";
+            return;
+        }
+
+        if (_editLocationCode.Trim().Length > 30)
+        {
+            _editErrorMessage = "ロケーションコードは30文字以内で入力してください。";
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(_editLocationName))
+        {
+            _editErrorMessage = "ロケーション名を入力してください。";
+            return;
+        }
+
+        if (_editLocationName.Trim().Length > 100)
+        {
+            _editErrorMessage = "ロケーション名は100文字以内で入力してください。";
+            return;
+        }
+
+        // 更新リクエストを作成
+        var request = new UpdateLocationRequest
+        {
+            WarehouseId = _editWarehouseId.Value,
+            LocationCode = _editLocationCode.Trim(),
+            LocationName = _editLocationName.Trim(),
+
+            Version = _editVersion
+        };
+
+
+        _isUpdating = true;
+        try
+        {
+            var url = $"api/Locations/{_editLocationId}";
+
+            var response = await Http.PutAsJsonAsync(url, request);
+
+
+            if(response.IsSuccessStatusCode){
+                CloseEditModal();
+                
+                await LoadLocations();
+
+                _successTitle = "更新完了";
+                _successMessage = "ロケーションの更新が完了しました。";
+                _isSuccessModalVisible = true;
+            }
+            else
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+
+                try
+                {
+                    using var document = JsonDocument.Parse(errorContent);
+
+                    if (document.RootElement.TryGetProperty("detail", out var detailElement))
+                    {
+                        _editErrorMessage = detailElement.GetString()
+                        ?? "ロケーションの更新に失敗しました。";
+                    }
+                    else if (document.RootElement.TryGetProperty("message", out var messageElement))
+                    {
+                        _editErrorMessage = messageElement.GetString()
+                            ?? "ロケーションの更新に失敗しました。";
+                    }
+                    else
+                    {
+                        _editErrorMessage =
+                            $"HTTP {(int)response.StatusCode}: {errorContent}";
+                    }
+                }
+                catch (JsonException)
+                {
+                    _editErrorMessage =
+                        $"HTTP {(int)response.StatusCode}: {errorContent}";
+                }
+            }
+        }
+        catch (Exception)
+        {
+            _editErrorMessage =
+                    "ロケーションの更新に失敗しました。APIの接続を確認してください。";
+
+        }
+        finally
+        {
+            _isUpdating = false;
+        }
+    }
+
+
+    private void OpenEditForm(LocationResponse location)
+    {
+        _editLocationId = location.Id;
+        _editVersion = location.Version;
+        _editWarehouseId = location.WarehouseId;
+        _editLocationCode = location.LocationCode;
+        _editLocationName = location.LocationName;
+
+        _editErrorMessage = null;
+        _isEditModalVisible = true;
+
+    }
+
+
+
+
     private void OpenCreateModal()
     {
         _isCreateModalVisible = true;
     }
+
+
+    private void CloseEditModal()
+    {
+        _isEditModalVisible = false;
+
+        _editLocationId = 0;
+        _editVersion = 0;
+        _editWarehouseId = null;
+        _editLocationCode = string.Empty;
+        _editLocationName = string.Empty;
+
+        _editErrorMessage = null;
+    }
+
     private void CloseCreateModal()
     {
         _isCreateModalVisible = false;
@@ -423,5 +708,12 @@
         _warehouseError = null;
         _locationCodeError = null;
         _locationNameError = null;
+    }
+
+    private void CloseSuccessModal()
+    {
+        _isSuccessModalVisible = false;
+        _successTitle = string.Empty;
+        _successMessage = string.Empty;
     }
 }
