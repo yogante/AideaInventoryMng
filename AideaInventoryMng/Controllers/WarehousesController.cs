@@ -41,7 +41,7 @@ namespace AideaInventoryMng.Controllers
 
         // 商品詳細取得
         [HttpGet("{id}")]
-        public async Task<ActionResult<WarehouseResponse>> GetWarehouse(int id)
+        public async Task<ActionResult<WarehouseResponse>> GetWarehouse(long id)
         {
             var warehouse = await _context.Warehouses
                 .Where(w => w.Id == id && w.DeletedAt == null)
@@ -107,7 +107,7 @@ namespace AideaInventoryMng.Controllers
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateWarehouse(int id, UpdateWarehouseRequest request)
+        public async Task<IActionResult> UpdateWarehouse(long id, UpdateWarehouseRequest request)
         {
             // IDを指定して既存の倉庫を検索
             var existingWarehouse = await _context.Warehouses.FindAsync(id);
@@ -136,26 +136,54 @@ namespace AideaInventoryMng.Controllers
         }
 
         [HttpDelete("{id}")]
-        public async Task<IActionResult> DeleteWarehouse(int id)
+        public async Task<IActionResult> DeleteWarehouse(long id)
         {
 
-            var warehouse = await _context.Warehouses.FindAsync(id);
+            // 倉庫を取得（論理削除済みは除外）
+            var warehouse = await _context.Warehouses
+                .FirstOrDefaultAsync(w => w.Id == id);
 
+            // 倉庫が存在しない場合は404
             if (warehouse == null)
             {
                 return NotFound();
             }
-            // 削除対象に設定
-            _context.Warehouses.Remove(warehouse);
 
-            // データベースに保存
-            await _context.SaveChangesAsync();
+            // 有効なロケーションが存在するか確認
+            var hasLocations = await _context.Locations
+                .AnyAsync(l => l.WarehouseId == id);
 
-            // 削除成功(HTTP 204)
+            if (hasLocations)
+            {
+                return Conflict(new
+                {
+                    code = "HAS_LOCATIONS",
+                    message = "ロケーションが登録されているため、倉庫を削除できません。"
+                });
+            }
+
+            // 論理削除
+            warehouse.DeletedAt = DateTime.UtcNow;
+            warehouse.UpdatedAt = DateTime.UtcNow;
+
+            // 楽観的同時実行制御
+            warehouse.Version++;
+
+            try
+            {
+                await _context.SaveChangesAsync();
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return Conflict(new
+                {
+                    code = "CONCURRENCY_CONFLICT",
+                    message = "他の処理によって倉庫情報が更新されています。再読み込みしてください。"
+                });
+            }
+
             return NoContent();
-
         }
-
 
     }
 }

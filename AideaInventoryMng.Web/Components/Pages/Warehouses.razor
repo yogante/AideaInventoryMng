@@ -1,0 +1,600 @@
+﻿
+@page "/warehouses"
+
+@using System.ComponentModel.DataAnnotations
+@using System.Net.Http.Json
+@using System.Text.Json
+@using AideaInventoryMng.Web.Models.DTO.Warehouses
+
+@inject HttpClient Http
+
+<PageTitle>倉庫管理</PageTitle>
+
+<div class="container-fluid">
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h3>倉庫管理</h3>
+            <p class="text-muted mb-0">倉庫情報の登録・編集・削除を行います。</p>
+        </div>
+
+        <button class="btn btn-primary" @onclick="OpenCreateModal">
+            <i class="bi bi-plus-lg"></i> 倉庫登録
+        </button>
+    </div>
+
+    <div class="card shadow-sm">
+        <div class="card-body">
+            <div class="row mb-3">
+                <div class="col-md-4">
+                    <input class="form-control"
+                           placeholder="倉庫名・倉庫コードで検索"
+                           @bind="_searchText"
+                           @bind:event="oninput"
+                           @bind:after="ApplySearch" />
+                </div>
+            </div>
+
+            @if (_isLoading)
+            {
+                <p>読み込み中...</p>
+            }
+            else if (_filteredWarehouses.Count == 0)
+            {
+                <p class="text-muted">倉庫が登録されていません。</p>
+            }
+            else
+            {
+                <div class="table-responsive">
+                    <table class="table table-hover align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>ID</th>
+                                <th>倉庫コード</th>
+                                <th>倉庫名</th>
+                                <th>住所</th>
+                                <th>備考</th>
+                                <th class="text-end">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var warehouse in _filteredWarehouses)
+                            {
+                                <tr>
+                                    <td>@warehouse.Id</td>
+                                    <td>@warehouse.Code</td>
+                                    <td>@warehouse.Name</td>
+                                    <td>@warehouse.Address</td>
+                                    <td>@warehouse.Description</td>
+                                    <td class="text-end">
+                                        <button class="btn btn-sm btn-outline-primary me-1"
+                                                @onclick="() => OpenEditModal(warehouse)">
+                                            編集
+                                        </button>
+                                        <button class="btn btn-sm btn-outline-danger"
+                                                @onclick="() => OpenDeleteModal(warehouse)">
+                                            削除
+                                        </button>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </div>
+    </div>
+</div>
+
+@* 倉庫登録モーダル *@
+@if (_showCreateModal)
+{
+    <div class="modal fade show d-block" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">倉庫登録</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModals"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">倉庫コード</label>
+                        <input class="form-control" @bind="_createRequest.Code" />
+
+                        @if (_validationErrors.TryGetValue(nameof(_createRequest.Code), out var codeError))
+                        {
+                            <div class="text-danger small">@codeError</div>
+                        }
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">倉庫名</label>
+                        <input class="form-control" @bind="_createRequest.Name" />
+
+                        @if (_validationErrors.TryGetValue(nameof(_createRequest.Name), out var nameError))
+                        {
+                            <div class="text-danger small">@nameError</div>
+                        }
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">住所</label>
+                        <input class="form-control" @bind="_createRequest.Address" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">備考</label>
+                        <textarea class="form-control" @bind="_createRequest.Description"></textarea>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(_errorMessage))
+                {
+                    <div class="alert alert-danger">
+                        @_errorMessage
+                    </div>
+                }
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CloseModals">キャンセル</button>
+                    <button class="btn btn-primary" @onclick="CreateWarehouse">登録</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* 倉庫編集モーダル *@
+@if (_showEditModal)
+{
+    <div class="modal fade show d-block" tabindex="-1">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">倉庫編集</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModals"></button>
+                </div>
+                <div class="modal-body">
+                    <div class="mb-3">
+                        <label class="form-label">倉庫コード</label>
+                        <input class="form-control" @bind="_updateRequest.Code" />
+
+                        @if (_validationErrors.TryGetValue(nameof(_updateRequest.Code), out var codeError))
+                        {
+                            <div class="text-danger small">@codeError</div>
+                        }
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">倉庫名</label>
+                        <input class="form-control" @bind="_updateRequest.Name" />
+
+                        @if (_validationErrors.TryGetValue(nameof(_updateRequest.Name), out var nameError))
+                        {
+                            <div class="text-danger small">@nameError</div>
+                        }
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">住所</label>
+                        <input class="form-control" @bind="_updateRequest.Address" />
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">備考</label>
+                        <textarea class="form-control" @bind="_updateRequest.Description"></textarea>
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrEmpty(_errorMessage))
+                {
+                    <div class="alert alert-danger">
+                        @_errorMessage
+                    </div>
+                }
+
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CloseModals">キャンセル</button>
+                    <button class="btn btn-primary" @onclick="UpdateWarehouse">更新</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* 削除確認モーダル *@
+@if (_showDeleteModal)
+{
+    <div class="modal fade show d-block" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">倉庫削除確認</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModals"></button>
+                </div>
+                <div class="modal-body">
+                    <p>倉庫「@_selectedWarehouse?.Name」を削除しますか？</p>
+                    <p class="text-danger mb-0">この操作は取り消せません。</p>
+
+                    @if (!string.IsNullOrEmpty(_deleteErrorMessage))
+                    {
+                        <div class="alert alert-danger mt-3 mb-0">
+                            @_deleteErrorMessage
+                        </div>
+                    }
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-secondary" @onclick="CloseModals">キャンセル</button>
+                    <button class="btn btn-danger"
+                            @onclick="DeleteWarehouse"
+                            disabled="@_isDeleting">
+                        @(_isDeleting ? "削除中..." : "削除")
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@* 処理完了モーダル *@
+@if (_showSuccessModal)
+{
+    <div class="modal fade show d-block" tabindex="-1">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h5 class="modal-title">処理完了</h5>
+                    <button type="button" class="btn-close" @onclick="CloseModals"></button>
+                </div>
+                <div class="modal-body">
+                    @_successMessage
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-primary" @onclick="CloseModals">閉じる</button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+@if (_showCreateModal || _showEditModal || _showDeleteModal || _showSuccessModal)
+{
+    <div class="modal-backdrop fade show"></div>
+}
+
+@code {
+    // 倉庫一覧
+    private List<WarehouseResponse> _warehouses = new();
+    private List<WarehouseResponse> _filteredWarehouses = new();
+
+    // 検索
+    private string _searchText = string.Empty;
+
+
+    // ローディング状態
+    private bool _isLoading = true;
+
+    // モーダル表示状態
+    private bool _showCreateModal = false;
+    private bool _showEditModal = false;
+    private bool _showDeleteModal = false;
+    private bool _showSuccessModal = false;
+
+    // 登録・更新用DTO
+    private CreateWarehouseRequest _createRequest = new();
+    private UpdateWarehouseRequest _updateRequest = new();
+
+    // 選択中の倉庫
+    private WarehouseResponse? _selectedWarehouse;
+
+    // 完了メッセージ
+    private string _successMessage = string.Empty;
+    private string _successTitle = string.Empty;
+
+    // 削除エラーメッセージ
+    private string _deleteErrorMessage = string.Empty;
+
+    private string _errorMessage = string.Empty;
+
+    // 入力チェックエラー
+    private Dictionary<string, string> _validationErrors = new();
+
+    private bool _isDeleting = false;
+
+
+
+    // 画面初期化
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadWarehouses();
+    }
+
+    // 倉庫一覧取得
+    private async Task LoadWarehouses()
+    {
+        try
+        {
+            _isLoading = true;
+
+            var response = await Http.GetFromJsonAsync<List<WarehouseResponse>>(
+                "api/Warehouses");
+
+            _warehouses = response ?? new();
+
+            ApplySearch();
+        }
+        catch (Exception ex)
+        {
+            Console.WriteLine($"倉庫一覧取得エラー: {ex.Message}");
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    // 倉庫検索
+    private void ApplySearch()
+    {
+        if (string.IsNullOrWhiteSpace(_searchText))
+        {
+            _filteredWarehouses = _warehouses.ToList();
+            return;
+        }
+
+        _filteredWarehouses = _warehouses
+            .Where(w =>
+                w.Name.Contains(_searchText, StringComparison.OrdinalIgnoreCase) ||
+                w.Code.Contains(_searchText, StringComparison.OrdinalIgnoreCase))
+            .ToList();
+    }
+
+    // 倉庫登録
+    private async Task CreateWarehouse()
+    {
+        _errorMessage = string.Empty;
+
+        if (!ValidateRequest(_createRequest))
+        {
+            return;
+        }
+
+        var request = new CreateWarehouseRequest
+        {
+            Name = _createRequest.Name,
+            Code = _createRequest.Code,
+            Address = _createRequest.Address,
+            Description = _createRequest.Description
+        };
+
+        try
+        {
+            var response = await Http.PostAsJsonAsync(
+                "api/Warehouses",
+                request
+            );
+
+            if (response.IsSuccessStatusCode)
+            {
+                await LoadWarehouses();
+
+                CloseModals();
+
+                _successMessage = "倉庫の登録が完了しました。";
+                _showSuccessModal = true;
+            }
+            else
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+
+                _errorMessage = string.IsNullOrWhiteSpace(errorContent)
+                    ? "倉庫の登録に失敗しました。"
+                    : errorContent;
+            }
+        }
+        catch (Exception)
+        {
+            _errorMessage =
+                "倉庫の登録に失敗しました。APIの接続状態を確認してください。";
+        }
+    }
+
+    private async Task UpdateWarehouse()
+    {
+        _errorMessage = string.Empty;
+
+        if (_selectedWarehouse == null)
+        {
+            return;
+        }
+
+        if (!ValidateRequest(_updateRequest))
+        {
+            return;
+        }
+
+        var request = new UpdateWarehouseRequest
+        {
+            Name = _updateRequest.Name,
+            Code = _updateRequest.Code,
+            Address = _updateRequest.Address,
+            Description = _updateRequest.Description
+        };
+
+        try
+        {
+            var response = await Http.PutAsJsonAsync(
+                $"api/Warehouses/{_selectedWarehouse.Id}",
+                request
+            );
+
+            if (response.IsSuccessStatusCode)
+            {
+                await LoadWarehouses();
+
+                CloseModals();
+
+                _successMessage = "倉庫の更新が完了しました。";
+                _showSuccessModal = true;
+            }
+            else
+            {
+                var errorContent = await response.Content.ReadAsStringAsync();
+
+                _errorMessage = string.IsNullOrWhiteSpace(errorContent)
+                    ? "倉庫の更新に失敗しました。"
+                    : errorContent;
+            }
+        }
+        catch (Exception)
+        {
+            _errorMessage =
+                "倉庫の更新に失敗しました。APIの接続状態を確認してください。";
+        }
+
+    }
+
+    private async Task DeleteWarehouse()
+    {
+        _deleteErrorMessage = string.Empty;
+
+        if (_selectedWarehouse == null)
+        {
+            _deleteErrorMessage = "削除対象の倉庫が選択されていません。";
+            return;
+        }
+        _isDeleting = true;
+
+        try
+        {
+            /// 倉庫削除APIを呼び出す
+            var response = await Http.DeleteAsync(
+                $"api/Warehouses/{_selectedWarehouse.Id}");
+
+            // 削除成功（HTTP 204）
+            if (response.IsSuccessStatusCode)
+            {
+                // 削除確認モーダルを閉じる
+                _showDeleteModal = false;
+
+                // 商品一覧を再取得
+                await LoadWarehouses();
+
+                _successTitle = "削除完了";
+                _successMessage = "ロケーションの削除が完了しました。";
+                _showSuccessModal = true;
+            }
+
+            var errorContent = await response.Content.ReadAsStringAsync();
+
+            // APIから返されたエラーメッセージを取り出す
+            try
+            {
+                using var document = JsonDocument.Parse(errorContent);
+
+                if (document.RootElement.TryGetProperty("message", out var messageElement))
+                {
+                    _deleteErrorMessage = messageElement.GetString()
+                    ?? "倉庫を削除できませんでした。";
+
+                }
+                else if (document.RootElement.TryGetProperty("detail", out var detailElement))
+                {
+                    _deleteErrorMessage = detailElement.GetString()
+                        ?? "倉庫を削除できませんでした。";
+                }
+                else if (document.RootElement.TryGetProperty("title", out var titleElement))
+                {
+                    _deleteErrorMessage =
+                        titleElement.GetString() ?? "倉庫を削除できませんでした。";
+                }
+                else
+                {
+                    _deleteErrorMessage = "倉庫を削除できませんでした。";
+                }
+            }
+            catch (JsonException)
+            {
+                _deleteErrorMessage = "倉庫を削除できませんでした。";
+            }
+
+
+        }
+        catch (Exception)
+        {
+            _deleteErrorMessage = "倉庫を削除できませんでした。APIの接続状態を確認してください。";
+        }
+        finally
+        {
+            _isDeleting = false;
+        }
+
+    }
+
+    // 登録モーダルを開く
+    private void OpenCreateModal()
+    {
+        _createRequest = new();
+        _validationErrors.Clear();
+        _errorMessage = string.Empty;
+        _showCreateModal = true;
+    }
+
+    // 編集モーダルを開く
+    private void OpenEditModal(WarehouseResponse response)
+    {
+        _selectedWarehouse = response;
+
+        _updateRequest = new UpdateWarehouseRequest
+        {
+            Name = response.Name,
+            Code = response.Code,
+            Address = response.Address,
+            Description = response.Description
+        };
+
+        _validationErrors.Clear();
+        _errorMessage = string.Empty;
+        _showEditModal = true;
+    }
+
+    // 削除確認モーダルを開く
+    private void OpenDeleteModal(WarehouseResponse response)
+    {
+        _selectedWarehouse = response;
+        _deleteErrorMessage = string.Empty;
+        _showDeleteModal = true;
+    }
+
+    // モーダルを閉じる
+    private void CloseModals()
+    {
+        _showCreateModal = false;
+        _showEditModal = false;
+        _showDeleteModal = false;
+        _showSuccessModal = false;
+
+        _selectedWarehouse = null;
+        _deleteErrorMessage = string.Empty;
+    }
+
+
+    // 入力チェック
+    private bool ValidateRequest(object request)
+    {
+        _validationErrors.Clear();
+
+        var context = new ValidationContext(request);
+        var results = new List<ValidationResult>();
+
+        var isValid = Validator.TryValidateObject(
+            request,
+            context,
+            results,
+            validateAllProperties: true
+        );
+
+        foreach (var result in results)
+        {
+            foreach (var memberName in result.MemberNames)
+            {
+                _validationErrors[memberName] = result.ErrorMessage ?? "入力内容を確認してください。";
+            }
+        }
+
+        return isValid;
+    }
+}
