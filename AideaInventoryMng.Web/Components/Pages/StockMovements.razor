@@ -1,0 +1,414 @@
+﻿@page "/stock-movements"
+
+@using System.Net.Http.Json
+@using AideaInventoryMng.Web.Models.DTO.StockMovements
+@using AideaInventoryMng.Web.Models.DTO.Products
+@using AideaInventoryMng.Web.Models.DTO.Warehouses
+@using AideaInventoryMng.Web.Models.DTO.Locations
+
+@inject HttpClient Http
+
+<div class="container-fluid py-4">
+	
+	<h3 class="mb-4">在庫変動履歴</h3>
+
+	<div class="card shadow-sm mb-4">
+		<div class="card-header fw-bold">
+			検索条件
+		</div>
+	
+
+		<div class="card-body">
+			<div class="row g-3">
+
+
+				<div class="col-md-3">
+					<label class="form-label">入出庫区分</label>
+					<select class="form-select"
+						@bind="searchRequest.MovementType"
+					>
+						<option value="">すべて</option>
+						<option value="RECEIPT">入庫</option>
+						<option value="ISSUE">出庫</option>
+					</select>
+				</div>
+
+				<div class="col-md-3">
+					<label class="form-label">商品</label>
+					<select class="form-select"
+						@bind="searchRequest.ProductId"
+						>
+						<option value="">すべて</option>
+						@foreach (var product in products)
+						{
+							<option value="@product.Id">
+								@product.ProductCode - @product.Name
+							</option>						
+						}
+					</select>
+				</div>
+			
+				<div class="col-md-3">
+					<label class="form-label">倉庫</label>
+					<select class="form-select"
+						@bind="searchRequest.WarehouseId"
+						>
+						<option value="">すべて</option>
+						@foreach (var warehouse in warehouses)
+						{
+							<option value="@warehouse.Id">
+								@warehouse.Code - @warehouse.Name
+							</option>
+						}
+					</select>
+				</div>
+
+				<div class="col-md-3">
+					<label class="form-label">ロケーション</label>
+					<select class="form-select"
+						@bind="searchRequest.LocationId"
+						>
+						<option value="">すべて</option>
+						@foreach (var location in locations)
+						{
+							<option value="@location.Id">
+								@location.LocationCode - @location.LocationName
+							</option>
+						}
+					</select>
+				</div>
+
+				<div class="col-md-3">
+					<label class="form-label">開始日</label>
+					<InputDate class="form-control" 
+					@bind-Value="searchRequest.From"
+					/>
+				</div>
+			
+				<div class="col-md-3">
+					<label class="form-label">終了日</label>
+					<InputDate class="form-control" 
+					@bind-Value="searchRequest.To"
+					/>
+				</div>
+
+				<div class="col-auto">
+					<button class="btn btn-primary me-2"
+							@onclick="SearchFromFirstPageAsync">
+						検索
+					</button>
+				</div>
+				<div class="col-auto">
+					<button class="btn btn-outline-secondary"
+							@onclick="ClearSearchAsync">
+						クリア
+					</button>
+				</div>
+			</div>
+		</div>
+	
+	</div>
+
+	<div class="card shadow-sm">
+		<div class="card-header fw-bold d-flex justify-content-between">
+			<span>在庫変動履歴一覧</span>
+			<span class="text-muted small">
+				全 @totalCount 件
+			</span>
+		</div>
+
+		<div class="card-body">
+			@if (_isLoading)
+			{
+				<div class="text-center py-4">
+					<div class="spinner-border text-primary" role="status">
+						<span class="visually-hidden">Loading...</span>
+					</div>
+					<div class="mt-2">読み込み中...</div>
+				</div>
+			}
+			else if (!string.IsNullOrEmpty(errorMessage))
+			{
+				<div class="alert alert-danger">
+					@errorMessage
+				</div>
+			}
+			else if (stockMovements.Count == 0)
+			{
+				<div class="alert alert-info mb-0">
+					在庫変動履歴はありません。
+				</div>
+			}
+			else
+			{
+				<div class="table-responsive">
+					<table class="table table-striped table-hover align-middle">
+						<thead class="table-light">
+							<tr>
+								<th>発生日時</th>
+								<th>商品コード</th>
+								<th>商品名</th>
+								<th>倉庫</th>
+								<th>ロケーション</th>
+								<th>出入庫区分</th>
+								<th class="text-end">数量変動</th>
+								<th>備考</th>								
+							</tr>
+						</thead>
+
+						<tbody>
+							@foreach (var item in stockMovements)
+							{
+								<tr>
+									<td>@item.OccurredAt.ToLocalTime().ToString("yyyy-MM-dd")</td>
+									<td>@item.ProductCode</td>
+									<td>@item.ProductName</td>
+									<td>@item.WarehouseCode</td>
+									<td>@item.LocationCode</td>
+									<td>
+										@if (item.MovementType == "RECEIPT")
+										{
+											<span class="badge bg-success">入庫</span>
+										}
+										else if (item.MovementType == "ISSUE")
+										{
+											<span class="badge bg-danger">出庫</span>
+										}
+										else
+										{
+											@item.MovementType
+										}
+									</td>
+									<td class="text-end">
+										@item.QuantityChange.ToString("+#,##0;-#,##0;0")
+									</td>
+									<td>@item.Remarks</td>
+								</tr>
+							}
+						</tbody>
+					</table>
+
+					@if (totalPages > 1)
+					{
+						<div class="d-flex justify-content-between align-items-center mt-3">
+							<div class="text-muted small">
+								@((currentPage - 1) * searchRequest.PageSize + 1)
+								～
+								@(Math.Min(currentPage * searchRequest.PageSize, totalCount))
+								件 ／ 全 @totalCount 件
+							</div>
+
+							<nav aria-label="ページ移動">
+								<ul class="pagination mb-0">
+									<li class="page-item @(currentPage <=1 ? "disabled": "")">
+										<button class="page-link"
+										disabled="@(currentPage <= 1)"
+										@onclick="()=>GoToPageAsync(currentPage - 1)">
+										前へ
+										</button>
+									</li>
+
+									@for (var page = 1; page <= totalPages; page++)
+									{
+										var pageNumber = page;
+
+										<li class="page-item @(currentPage == pageNumber ? "active" : "")">
+											<button class="page-link"
+											@onclick="()=>GoToPageAsync(pageNumber)">
+												@pageNumber
+											</button>
+										</li>
+									}
+
+									<li class="page-item @(currentPage >= totalPages ? "disabled" : "")">
+
+										<button class="page-link"
+										disabled="@(currentPage >= totalPages)"
+										@onclick="() => GoToPageAsync(currentPage + 1)">
+											次へ
+										</button>
+									</li>
+								</ul>
+							</nav>
+						</div>
+						
+					}
+
+				</div>
+			}
+
+		</div>
+	</div>
+
+</div>
+
+
+@code {
+	// 検索条件
+	private StockMovementSearchRequest searchRequest = new();
+
+	// 検索用マスタデータ
+	private List<ProductResponse> products = new();
+
+	private List<WarehouseResponse> warehouses = new();
+
+	private List<LocationResponse> locations = new();
+
+	// 画面状態
+	private bool _isLoading = false;
+
+	// 検索結果
+	private List<StockMovementListResponse> stockMovements = new();
+
+	// ページング情報
+	private int totalCount = 0;
+	private int totalPages = 0;
+	private int currentPage = 1;
+
+	private string? errorMessage;
+
+
+	private async Task SearchAsync()
+	{
+		try
+		{
+			_isLoading = true;
+			errorMessage = null;
+
+			// ページ番号を1に戻す
+			searchRequest.Page = currentPage;
+
+			// APIに渡す検索条件を作成
+			var queryParameters = new List<string>
+		{
+			$"Page={searchRequest.Page}",
+			$"PageSize={searchRequest.PageSize}"
+		};
+
+			if (searchRequest.ProductId.HasValue)
+			{
+				queryParameters.Add(
+					$"ProductId={searchRequest.ProductId.Value}");
+			}
+
+			if (searchRequest.WarehouseId.HasValue)
+			{
+				queryParameters.Add(
+					$"WarehouseId={searchRequest.WarehouseId.Value}");
+			}
+
+			if (searchRequest.LocationId.HasValue)
+			{
+				queryParameters.Add(
+					$"LocationId={searchRequest.LocationId.Value}");
+			}
+
+			if (!string.IsNullOrWhiteSpace(searchRequest.MovementType))
+			{
+				queryParameters.Add(
+					$"MovementType={searchRequest.MovementType}");
+			}
+
+			if (searchRequest.From.HasValue)
+			{
+				queryParameters.Add(
+					$"From={searchRequest.From.Value:yyyy-MM-dd}");
+			}
+
+			if (searchRequest.To.HasValue)
+			{
+				queryParameters.Add(
+					$"To={searchRequest.To.Value:yyyy-MM-dd}");
+			}
+
+			// APIを呼び出す
+			var url = "api/StockMovements?"
+				+ string.Join("&", queryParameters);
+
+			var response =
+			await Http.GetFromJsonAsync<PagedResponse<StockMovementListResponse>>(
+				url);
+
+			stockMovements = response?.Items ?? new();
+			totalCount = response?.TotalCount ?? 0;
+			totalPages = response?.TotalPages ?? 0;
+			currentPage = response?.Page ?? 1;
+
+		}
+		catch (Exception ex)
+		{
+			errorMessage = $"在庫変動履歴の取得に失敗しました。{ex.Message}";
+
+			stockMovements = new();
+			totalCount = 0;
+			totalPages = 0;
+		}
+		finally
+		{
+			_isLoading = false;
+		}
+	}
+
+	private async Task ClearSearchAsync()
+	{
+		// 検索条件を初期状態に戻す
+		searchRequest = new StockMovementSearchRequest();
+		
+		// ページ番号を1に戻す
+		currentPage = 1;
+
+		// 初期条件ですべての履歴を再検索
+		await SearchAsync();
+	}
+
+	private async Task SearchFromFirstPageAsync()
+	{
+		currentPage = 1;
+		await SearchAsync();
+	}
+
+	private async Task GoToPageAsync(int page)
+	{
+		currentPage = page;
+		await SearchAsync();
+	}
+
+
+	protected override async Task OnInitializedAsync()
+	{
+		await LoadMasterDataAsync();
+		await SearchAsync();
+	}
+
+	// 検索用マスタデータ取得
+	private async Task LoadMasterDataAsync()
+	{
+		try
+		{
+			_isLoading = true;
+			errorMessage = null;
+
+			products = await Http.GetFromJsonAsync<List<ProductResponse>>(
+				"api/Products") ?? new();
+
+			warehouses = await Http.GetFromJsonAsync<List<WarehouseResponse>>(
+				"api/Warehouses") ?? new();
+
+			locations = await Http.GetFromJsonAsync<List<LocationResponse>>(
+				"api/Locations") ?? new();
+
+		}
+		catch (Exception ex)
+		{
+			errorMessage = $"マスタデータの取得に失敗しました。{ex.Message}";
+		}
+		finally
+		{
+			_isLoading = false;
+		}
+
+	}
+
+
+
+}

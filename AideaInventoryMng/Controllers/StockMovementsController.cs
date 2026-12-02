@@ -89,18 +89,38 @@ namespace AideaInventoryMng.Controllers
                 p.MovementType == request.MovementType);
             }
 
+            // 日本時間のタイムゾーン
+            var japanTimeZone = TimeZoneInfo.FindSystemTimeZoneById(
+                "Tokyo Standard Time");
+
             // 発生日時の開始で絞り込み
             if (request.From.HasValue)
             {
+                var fromLocal = DateTime.SpecifyKind(
+                    request.From.Value.Date,
+                    DateTimeKind.Unspecified);
+
+                var fromUtc = TimeZoneInfo.ConvertTimeToUtc(
+                    fromLocal,
+                    japanTimeZone);
+
                 query = query.Where(p =>
-                    p.OccurredAt >= request.From.Value);
+                    p.OccurredAt >= fromUtc);
             }
 
             // 発生日時の終了で絞り込み
             if (request.To.HasValue)
             {
+                var toLocalExclusive = DateTime.SpecifyKind(
+                    request.To.Value.Date.AddDays(1),
+                    DateTimeKind.Unspecified);
+
+                var toUtcExclusive = TimeZoneInfo.ConvertTimeToUtc(
+                    toLocalExclusive,
+                    japanTimeZone);
+
                 query = query.Where(p =>
-                    p.OccurredAt <= request.To.Value);
+                    p.OccurredAt < toUtcExclusive);
             }
 
             var totalCount = await query.CountAsync();
@@ -130,7 +150,7 @@ namespace AideaInventoryMng.Controllers
                 .ToListAsync();
 
 
-            // ② 仮の空レスポンスを返す
+            // ② ページング情報を含むレスポンスを作成
             var response = new PagedResponse<StockMovementListResponse> 
             {
                 Items = items,
