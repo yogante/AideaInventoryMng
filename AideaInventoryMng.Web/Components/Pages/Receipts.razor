@@ -1,0 +1,295 @@
+﻿@page "/receipts"
+
+@using System.Net.Http.Json
+@using System.Text.Json
+@using AideaInventoryMng.Web.Models.DTO.Locations
+@using AideaInventoryMng.Web.Models.DTO.Products
+@using AideaInventoryMng.Web.Models.DTO.Receipts
+@using AideaInventoryMng.Web.Models.DTO.Warehouses
+
+@inject HttpClient Http
+
+<PageTitle>入庫管理</PageTitle>
+
+<div class="container-fluid">
+	
+	<div class="mb-4">
+		<h3>入庫管理</h3>
+		<p class="text-muted">
+			商品の入庫情報を登録します。
+		</p>
+	</div>
+
+	<div class="card shadow-sm">
+
+		<div class="card-header bg-white">
+			<h5>入庫情報入力</h5>
+		</div>
+	
+		<div class="card-body">
+			<div class="mb-3">
+
+				<label class="form-label">商品</label>
+
+				<select class="form-select" @bind="_selectedProductId">
+					<option value="0">商品を選択してください</option>
+
+					@foreach (var product in _products)
+					{
+						<option value="@product.Id">
+							@product.ProductCode - @product.Name
+						</option>
+					}
+				</select>
+			</div>
+
+			<div class="mb-3">
+
+				<label class="form-label">倉庫</label>
+
+				<select class="form-select" 
+						@bind="_selectedWarehouseId"
+						@bind:after="OnWarehouseChanged">
+					<option value="0">倉庫を選択してください</option>
+
+					@foreach (var warehouse in _warehouses)
+					{
+						<option value="@warehouse.Id">
+							@warehouse.Code - @warehouse.Name
+						</option>
+					}
+				</select>
+			</div>
+
+			<div class="mb-3">
+
+				<label class="form-label">ロケーション</label>
+
+				<select class="form-select" 
+				@bind="_selectedLocationId"
+				disabled="@(_selectedWarehouseId == 0)">
+					<option value="0">ロケーションを選択してください</option>
+
+					@foreach (var location in _locations.Where(
+						x => x.WarehouseId == _selectedWarehouseId))
+					{
+						<option value="@location.Id">
+							@location.LocationCode - @location.LocationName
+						</option>
+					}
+				</select>
+			</div>
+
+			<div class="mb-3">
+
+				<label class="form-label">入庫数量</label>
+
+				<input type="number"
+					class="form-control"
+					min="1"
+					@bind="_quantity"/>
+				
+			</div>
+
+			<div class="mb-3">
+
+				<label class="form-label">入庫日時</label>
+
+				<input type="datetime-local"
+					   class="form-control"
+					   @bind-value="_occurredAtLocal"
+					   @bind:format="yyyy-MM-ddTHH:mm" />
+				<div>
+					未指定の場合は登録時刻が使用されます。
+
+				</div>
+			</div>
+
+			<div class="mb-3">
+				<label class="form-label">備考</label>
+				<textarea class="form-control"
+						  rows="3"
+						  maxlength="200"
+						  @bind="_remarks"></textarea>
+			</div>
+
+			<div class="d-flex justify-content-end mt-4">
+				<button type="button"
+						class="btn btn-primary"
+						@onclick="CreateReceipt"
+						disabled="@_isSubmitting">
+					@if (_isSubmitting)
+					{
+						<span class="spinner-border spinner-border-sm me-2">
+							登録中...
+						</span>
+						
+					}
+					else
+					{
+						<span>入庫登録</span>
+					}
+
+				</button>
+			</div>
+		</div>
+	
+
+		@if (!string.IsNullOrEmpty(_errorMessage))
+		{
+			<div class="alert alert-danger" role="alert">
+				@_errorMessage
+			</div>
+		}
+		@if (!string.IsNullOrEmpty(_successMessage))
+		{
+			<div class="alert alert-success" role="alert">
+				@_successMessage
+			</div>
+		}
+	</div>
+	
+</div>
+
+
+@code {
+	// 商品一覧
+	private List<ProductResponse> _products = new();
+
+	// 倉庫一覧
+	private List<WarehouseResponse> _warehouses = new();
+
+	// ロケーション一覧
+	private List<LocationResponse> _locations = new();
+
+	// 選択された商品ID
+	private long _selectedProductId;
+
+	// 選択された倉庫ID
+	private long _selectedWarehouseId;
+
+	// 選択されたLocationID
+	private long _selectedLocationId;
+
+	// 入庫数量
+	private int _quantity = 1;
+
+	// 入庫日時
+	private DateTime?  _occurredAtLocal;
+
+	// 備考
+	private string? _remarks;
+
+	// エラーメッセージ
+	private string? _errorMessage;
+
+	// 成功メッセージ
+	private string? _successMessage;
+
+	// 登録処理中フラグ
+	private bool _isSubmitting;
+
+	// 初期表示時に商品一覧を取得
+	protected override async Task OnInitializedAsync()
+	{
+		_products = await Http.GetFromJsonAsync<List<ProductResponse>>("api/Products") 
+			?? new List<ProductResponse>();
+
+		_warehouses = await Http.GetFromJsonAsync<List<WarehouseResponse>>("api/Warehouses")
+					?? new List<WarehouseResponse>();
+
+		_locations = await Http.GetFromJsonAsync<List<LocationResponse>>("api/Locations")
+		?? new List<LocationResponse>();
+	}
+
+	private async Task CreateReceipt()
+	{
+		_isSubmitting = true;
+		// エラーメッセージを初期化
+		_errorMessage = string.Empty;
+
+		// 商品チェック
+		if (_selectedProductId == 0)
+		{
+			_errorMessage = "商品を選択してください。";
+			return;
+		}
+
+		// ロケーションチェック
+		if (_selectedLocationId == 0)
+		{
+			_errorMessage = "ロケーションを選択してください。";
+			return;
+		}
+
+		// 倉庫チェック
+		if (_selectedWarehouseId == 0)
+		{
+			_errorMessage = "倉庫を選択してください。";
+			return;
+		}
+
+		// 入庫数量チェック
+		if (_quantity <= 0)
+		{
+			_errorMessage = "入庫数量は1以上を入力してください。";
+			return;
+		}
+
+		var request = new CreateReceiptRequest
+			{
+				ProductId = _selectedProductId,
+				LocationId = _selectedLocationId,
+				Quantity = _quantity,
+				OccurredAt = _occurredAtLocal.HasValue
+					? new DateTimeOffset(_occurredAtLocal.Value, TimeSpan.FromHours(9)).UtcDateTime
+					: null,
+				Remarks = _remarks
+			};
+
+		try
+		{
+			// 入庫APIへ送信
+			var response = await Http.PostAsJsonAsync("api/Receipts", request);
+
+			if (response.IsSuccessStatusCode)
+			{
+				_successMessage = "入庫登録が完了しました。";
+				_errorMessage = null;
+
+				// 入力項目を初期化
+				_selectedProductId = 0;
+				_selectedWarehouseId = 0;
+				_selectedLocationId = 0;
+
+				_quantity = 1;
+				_occurredAtLocal = null;
+				_remarks = null;
+			}
+			else
+			{
+				var errorContent = await response.Content.ReadAsStringAsync();
+
+				_errorMessage = $"入庫登録に失敗しました。詳細：{errorContent}";
+				_successMessage = null;
+			}
+
+		}
+		catch (HttpRequestException ex)
+		{
+			_errorMessage = $"APIとの通信に失敗しました。詳細：{ex.Message}";
+			_successMessage = null;
+		}
+		finally
+		{
+			_isSubmitting = false;
+		}
+
+	}
+
+
+	private void OnWarehouseChanged()
+	{
+		_selectedLocationId = 0;
+	}
+}
