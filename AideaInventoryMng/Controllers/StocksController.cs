@@ -342,5 +342,198 @@ namespace AideaInventoryMng.Controllers
 
             return Ok(response); 
         }
+
+        [HttpGet]
+        public async Task<ActionResult<StockResponse>> GetStock(
+            [FromQuery] long productId, [FromQuery] long locationId)
+        {
+            // ① パラメータ確認
+            if (productId <= 0 || locationId <= 0)
+            {
+                return BadRequest(new
+                {
+                    code = "INVALID_PARAMETER",
+                    message = "商品IDとロケーションIDは1以上を指定してください。"
+                });
+            }
+
+            // ② 商品の存在確認
+            var product = await _context.Products
+                .FirstOrDefaultAsync(p => p.Id == productId);
+            if (product == null)
+            {
+                return NotFound(new
+                {
+                    code = "NOT_FOUND",
+                    message = "商品が存在しません。"
+                });
+            }
+
+            // ③ ロケーションの存在確認
+            var location = await _context.Locations
+               .FirstOrDefaultAsync(l => l.Id == locationId);
+
+            if (location == null)
+            {
+                return NotFound(new
+                {
+                    code = "NOT_FOUND",
+                    message = "ロケーションが存在しません。"
+                });
+            }
+
+            // ④ 倉庫の存在確認
+            var warehouse = await _context.Warehouses
+                .FirstOrDefaultAsync(w => w.Id == location.WarehouseId);
+
+            if (warehouse == null)
+            {
+                return NotFound(new
+                {
+                    code = "NOT_FOUND",
+                    message = "倉庫が存在しません。"
+                });
+            }
+
+            // ⑤ 対象商品の在庫情報を取得
+            var stock = await _context.Stocks
+                .FirstOrDefaultAsync(s =>
+                    s.ProductId == productId &&
+                    s.LocationId == locationId);
+
+            if (stock == null)
+            {
+                return NotFound(new
+                {
+                    code = "NOT_FOUND",
+                    message = "対象商品の在庫情報が存在しません。"
+                });
+            }
+
+            // ⑥ レスポンスを作成
+            var response = new StockResponse
+            {
+                Id = stock.Id,
+                ProductId = product.Id,
+                ProductCode = product.ProductCode,
+                ProductName = product.Name,
+                WarehouseId = warehouse.Id,
+                WarehouseCode = warehouse.Code,
+                LocationId = location.Id,
+                LocationCode = location.LocationCode,
+                Quantity = stock.Quantity,
+                ReservedQuantity = stock.ReservedQuantity,
+                AvailableQuantity =
+                    stock.Quantity - stock.ReservedQuantity,
+                Version = stock.Version
+            };
+
+            return Ok(response);
+
+        }
+
+        [HttpGet("list")]
+        public async Task<ActionResult<StockListResponse>> GetStockList(
+            [FromQuery] string? keyword,
+            [FromQuery] long? warehouseId,
+            [FromQuery] long? locationId,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10)
+        {
+            // ① ページングパラメータ確認
+            if (page < 1 || pageSize < 1 || pageSize > 100)
+            {
+                return BadRequest(new
+                {
+                    code = "INVALID_PARAMETER",
+                    message = "ページ番号は1以上、表示件数は1～100を指定してください。"
+                });
+            }
+
+            // ② 在庫・商品・ロケーション・倉庫を結合
+            var query =
+                from stock in _context.Stocks
+                join product in _context.Products
+                on stock.ProductId equals product.Id
+                join location in _context.Locations
+                    on stock.LocationId equals location.Id
+                join warehouse in _context.Warehouses
+                    on location.WarehouseId equals warehouse.Id
+                where product.DeletedAt == null
+                    && location.DeletedAt == null
+                    && warehouse.DeletedAt == null
+                select new
+                {
+                    Stock = stock,
+                    Product = product,
+                    Location = location,
+                    Warehouse = warehouse
+                };
+
+            // ③ 商品コード・商品名で検索
+            if (!string.IsNullOrWhiteSpace(keyword))
+            {
+                keyword = keyword.Trim();
+
+                query = query.Where(x =>
+                    x.Product.ProductCode.Contains(keyword) ||
+                    x.Product.Name.Contains(keyword));
+            }
+
+
+            // ④ 倉庫で絞り込み
+            if (warehouseId.HasValue)
+            {
+                query = query.Where(x =>
+                x.Warehouse.Id == warehouseId.Value);
+            }
+
+            // ⑤ ロケーションで絞り込み
+            if (locationId.HasValue)
+            {
+                query = query.Where(x =>
+                    x.Location.Id == locationId.Value);
+            }
+
+            // ⑥ 検索結果の総件数
+            var totalCount = await query.CountAsync();
+
+            // ⑦ ページングして在庫一覧を取得
+            var items = await query
+                .OrderBy(x => x.Product.ProductCode)
+                .ThenBy(x => x.Warehouse.Code)
+                .ThenBy(x => x.Location.LocationCode)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(x => new StockResponse
+                {
+                    Id = x.Stock.Id,
+                    ProductId = x.Product.Id,
+                    ProductCode = x.Product.ProductCode,
+                    ProductName = x.Product.Name,
+                    WarehouseId = x.Warehouse.Id,
+                    WarehouseCode = x.Warehouse.Code,
+                    LocationId = x.Location.Id,
+                    LocationCode = x.Location.LocationCode,
+                    Quantity = x.Stock.Quantity,
+                    ReservedQuantity = x.Stock.ReservedQuantity,
+                    AvailableQuantity =
+                        x.Stock.Quantity - x.Stock.ReservedQuantity,
+                    Version = x.Stock.Version
+                })
+                .ToListAsync();
+
+            // ⑧ レスポンス作成
+            var response = new StockListResponse
+            {
+                Items = items,
+                TotalCount = totalCount,
+                Page = page,
+                PageSize = pageSize
+            };
+
+            return Ok(response);
+        }
+
     }
 }

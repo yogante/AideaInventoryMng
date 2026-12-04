@@ -1,0 +1,420 @@
+﻿@page "/reservations"
+
+@using System.Text.Json
+@using AideaInventoryMng.Web.Models.DTO.Locations
+@using AideaInventoryMng.Web.Models.DTO.Products
+@using AideaInventoryMng.Web.Models.DTO.Reservations
+@using AideaInventoryMng.Web.Models.DTO.Stocks
+@using AideaInventoryMng.Web.Models.DTO.Warehouses
+@using AideaInventoryMng.Web.Services
+
+@inject ReservationsService ReservationsService
+
+<PageTitle>在庫引当管理</PageTitle>
+
+<div class="container-fluid">
+
+	<div class="mb-4">
+		<h3>在庫引当管理</h3>
+		<p class="text-muted">
+			商品・倉庫・ロケーションを選択して、在庫の引当と解除を行います。
+		</p>
+	</div>
+
+    @if (!string.IsNullOrEmpty(errorMessage))
+    {
+        <div class="alert alert-danger">
+            @errorMessage
+        </div>
+    }
+
+    @if (isLoading)
+    {
+        <p>データを読み込んでいます...</p>
+    }
+
+	@if (!string.IsNullOrEmpty(successMessage))
+	{
+		<div class="alert alert-success">
+			@successMessage
+		</div>
+	}
+</div>
+
+@if (!isLoading){
+	<div class="card shadow-sm mb-4">
+		<div class="card-header">
+			<h5 class="mb-0">商品・保管場所の選択</h5>
+		</div>
+
+
+		<div class="card-body">
+			<div class="row g-3">
+
+				@* 商品選択 *@
+				<div class="col-md-4">
+					<label class="form-label">商品</label>
+					<select class="form-select" 
+							@bind="selectedProductId"
+							@bind:after="OnProductChanged">
+						<option value="0">商品を選択してください</option>
+						@foreach (var product in products)
+						{
+							<option value="@product.Id">
+								@product.ProductCode - @product.Name
+							</option>
+
+						}
+					</select>
+				</div>
+				@* 倉庫選択 *@
+				<div class="col-md-4">
+					<label class="form-label">倉庫</label>
+					<select class="form-select"
+							@bind="selectedWarehouseId"
+							@bind:after="OnWarehouseChanged"
+							>
+						<option value="0">倉庫を選択してください</option>
+						@foreach (var warehouse in warehouses)
+						{
+							<option value="@warehouse.Id">
+								@warehouse.Code - @warehouse.Name
+							</option>
+
+						}
+					</select>
+				</div>
+
+				@* ロケーション選択 *@
+				<div class="col-md-4">
+					<label class="form-label">ロケーション</label>
+					<select class="form-select"
+							@bind="selectedLocationId"
+							@bind:after="OnLocationChanged" 
+							disabled="@(selectedWarehouseId == 0)">
+						<option value="0">選択してください</option>
+						@foreach (var location in locations.Where(
+						x => x.WarehouseId == selectedWarehouseId))
+						{
+							<option value="@location.Id">
+								@location.LocationCode - @location.LocationName
+							</option>
+						}
+					</select>
+				</div>
+			</div>
+			
+			
+
+
+			@if (isProcessing)
+			{
+			<p class="text-muted mt-3">処理しています...</p>
+			}
+		</div>
+	</div>
+}
+
+@if (selectedProductId > 0 && selectedLocationId > 0)
+{
+	<div class="card shadow-sm mb-4">
+		<div class="card-header">
+			<h5 class="mb-0">在庫情報</h5>
+		</div>
+
+		<div class="card-body">
+			@if (isStockLoading)
+			{
+				<p>在庫情報を取得しています...</p>
+			}
+			else if (currentStock != null)
+			{
+				<div class="row g-3">
+
+					<div class="col-md-4">
+						<div class="border rounded p-3">
+							<div class="text-muted">現在庫数量</div>
+							<h3>@currentStock.Quantity</h3>
+						</div>
+					</div>
+
+					<div class="col-md-4">
+						<div class="border rounded p-3">
+							<div class="text-muted">引当済み数量</div>
+							<h3>@currentStock.ReservedQuantity</h3>
+						</div>
+					</div>
+
+					<div class="col-md-4">
+						<div class="border rounded p-3">
+							<div class="text-muted">引当可能数量</div>
+							<h3 class="text-success">
+								@currentStock.AvailableQuantity
+							</h3>
+						</div>
+					</div>
+
+				</div>
+
+				<hr class="my-4" />
+
+				<h5 class="mb-3">引当操作</h5>
+
+				<div class="row g-3 align-items-end">
+				
+					<div class="col-md-4">
+						<label class="form-label">引当数量</label>
+						<input type="number"
+							   class="form-control"
+							   min="1"
+							   @bind="reservationQuantity" />
+					</div>
+
+					<div class="col-md-4">
+						<button class="btn btn-primary w-100"
+								@onclick="ReserveStock"
+								disabled="@(isProcessing ||
+								reservationQuantity <= 0 ||
+								reservationQuantity > currentStock.AvailableQuantity)">
+							引当
+						</button>
+	
+					</div>
+				
+					<div class="col-md-4">
+						<button class="btn btn-primary w-100"
+								@onclick="ReleaseStock"
+								disabled="@(isProcessing ||
+								reservationQuantity <= 0 ||
+								reservationQuantity > currentStock.ReservedQuantity)">
+							引当解除
+						</button>
+	
+					</div>
+				
+
+
+				</div>
+
+			}
+
+		</div>
+
+	</div>
+}
+
+@code {
+	// マスターデータ
+	private List<ProductResponse> products = new();
+	private List<WarehouseResponse> warehouses = new();
+	private List<LocationResponse> locations = new();
+
+	private long selectedProductId = 0;
+	private long selectedWarehouseId = 0;
+	private long selectedLocationId = 0;
+
+	// 画面状態
+	private bool isLoading = true;
+	private string errorMessage = string.Empty;
+
+	// 在庫情報
+	private StockResponse? currentStock;
+	private bool isStockLoading = false;
+
+	// 引当操作
+	private int reservationQuantity = 1;
+	private bool isProcessing = false;
+	private string successMessage = string.Empty;
+
+
+	// 初期表示時の処理
+	protected override async Task OnInitializedAsync()
+	{
+		try
+		{
+			products = await ReservationsService.GetProductsAsync()
+			?? new List<ProductResponse>();
+
+			warehouses = await ReservationsService.GetWarehousesAsync()
+			?? new List<WarehouseResponse>();
+
+			locations = await ReservationsService.GetLocationsAsync()
+			?? new List<LocationResponse>();
+		}
+		catch(HttpRequestException)
+		{
+			errorMessage = "マスターデータの取得に失敗しました。";
+		}
+		finally
+		{
+			isLoading = false;
+		}
+
+	}
+
+
+	private async Task LoadStockAsync()
+	{
+		currentStock = null;
+
+		if (selectedProductId == 0 || selectedLocationId == 0)
+		{
+			return;
+		}
+
+		isStockLoading = true;
+		errorMessage = string.Empty;
+
+		try
+		{
+			currentStock = await ReservationsService.GetStockAsync(
+				selectedProductId,
+				selectedLocationId
+			);
+		}
+		catch (HttpRequestException ex)
+		{
+			errorMessage = GetApiErrorMessage(ex);
+		}
+		finally
+		{
+			isStockLoading = false;
+		}
+
+	}
+
+	private async Task ReserveStock()
+	{
+		if (currentStock == null ||
+			selectedProductId == 0 ||
+			selectedLocationId == 0 ||
+			reservationQuantity<=0 ||
+			reservationQuantity > currentStock.AvailableQuantity)
+		{
+			return;		
+		}
+
+		isProcessing = true;
+		errorMessage = string.Empty;
+		successMessage = string.Empty;
+
+		try
+		{
+			var request = new CreateReservationRequest
+				{
+					ProductId = selectedProductId,
+					LocationId = selectedLocationId,
+					Quantity = reservationQuantity
+				};
+
+			await ReservationsService.ReserveAsync(request);
+
+			successMessage = "在庫を引き当てました。";
+
+			await LoadStockAsync();
+		}
+		catch (HttpRequestException ex)
+		{
+			errorMessage = GetApiErrorMessage(ex);
+		}
+		finally
+		{
+			isProcessing = false;
+		}
+	}
+
+	private async Task ReleaseStock()
+	{
+		if (currentStock == null ||
+			selectedProductId == 0 ||
+			selectedLocationId == 0 ||
+			reservationQuantity <= 0 ||
+			reservationQuantity > currentStock.ReservedQuantity)
+		{
+			return;
+		}
+
+		isProcessing = true;
+		errorMessage = string.Empty;
+		successMessage = string.Empty;
+
+		try
+		{
+			var request = new CreateReservationRequest
+			{
+				ProductId = selectedProductId,
+				LocationId = selectedLocationId,
+				Quantity = reservationQuantity
+			};
+
+			await ReservationsService.ReleaseAsync(request);
+
+			successMessage = "引当を解除しました。"; 
+			
+			await LoadStockAsync();
+		}
+		catch (HttpRequestException ex)
+		{
+			errorMessage = $"エラー詳細：{ex.Message}";
+		}
+		finally
+		{
+			isProcessing = false;
+		}
+	}
+
+
+	// 商品変更時
+	private async Task OnProductChanged()
+	{
+		await LoadStockAsync();
+	}
+	
+	// ロケーション変更時
+	private async Task OnLocationChanged()
+	{
+		await LoadStockAsync();
+	}
+
+	// 倉庫変更時
+	private void OnWarehouseChanged()
+	{
+		// 倉庫が変更されたらロケーション選択をリセット
+		selectedLocationId = 0;
+		currentStock = null;
+	}
+
+	// APIエラーから画面表示用のメッセージを取得
+	private string GetApiErrorMessage(HttpRequestException ex)
+	{
+		try
+		{
+			// JSONの開始位置を取得
+			int jsonStart = ex.Message.IndexOf('{');
+
+			if (jsonStart < 0)
+			{
+				return "処理に失敗しました。";
+			}
+
+			// JSON部分だけを取り出す
+			string json = ex.Message.Substring(jsonStart);
+
+			using var document = JsonDocument.Parse(json);
+
+			if (document.RootElement.TryGetProperty(
+				"message", out var message))
+			{
+				return message.GetString()
+					?? "処理に失敗しました。";
+			}
+		}
+		catch (JsonException)
+		{
+			// JSON形式でない場合は通常のエラーメッセージを返す
+		}
+
+		return "処理に失敗しました。";
+	}
+
+}

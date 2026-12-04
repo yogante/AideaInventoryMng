@@ -1,4 +1,5 @@
 using AideaInventoryMng.Web.Components;
+using AideaInventoryMng.Web.Services;
 
 namespace AideaInventoryMng.Web
 {
@@ -17,6 +18,9 @@ namespace AideaInventoryMng.Web
             {
                 BaseAddress = new Uri("https://localhost:7139/")
             });
+
+            builder.Services.AddScoped<ReservationsService>();
+            builder.Services.AddScoped<StocksService>();
 
             var app = builder.Build();
 
