@@ -1,5 +1,7 @@
 ﻿using System.Net.Http.Json;
+using AideaInventoryMng.Web.Models.DTO.Locations;
 using AideaInventoryMng.Web.Models.DTO.Stocks;
+using AideaInventoryMng.Web.Models.DTO.Warehouses;
 
 namespace AideaInventoryMng.Web.Services
 {
@@ -47,6 +49,23 @@ namespace AideaInventoryMng.Web.Services
             return await _http.GetFromJsonAsync<StockListResponse>(url);
                 
         }
+
+        // 倉庫一覧取得
+        public async Task<List<WarehouseResponse>?> GetWarehousesAsync()
+        {
+            return await _http.GetFromJsonAsync<List<WarehouseResponse>>(
+                "api/Warehouses");
+        }
+
+        // ロケーション一覧取得
+        public async Task<List<LocationResponse>?> GetLocationsAsync()
+        {
+            return await _http.GetFromJsonAsync<List<LocationResponse>>(
+                "api/Locations");
+        }
+
+
+
 
     }
 }

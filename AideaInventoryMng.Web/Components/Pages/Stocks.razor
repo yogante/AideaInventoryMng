@@ -1,5 +1,290 @@
-﻿<h3>Stocks</h3>
+﻿@page "/stocks"
+@using AideaInventoryMng.Web.Components.Common
+@using AideaInventoryMng.Web.Models.DTO.Locations
+@using AideaInventoryMng.Web.Models.DTO.Products
+@using AideaInventoryMng.Web.Models.DTO.Stocks
+@using AideaInventoryMng.Web.Models.DTO.Warehouses
+@using AideaInventoryMng.Web.Services
 
+@inject StocksService StocksService
+
+<div class="container-fluid py-4">
+
+	<h3 class="mb-4">在庫一覧</h3>
+
+	@* 検索条件 *@
+	<div class="card shadow-sm mb-4">
+		<div class="card-header fw-bold">
+			検索条件
+		</div>
+
+		<div class="card-body">
+			<div class="row g-3">
+
+				<div class="col-md-4">
+					<label class="form-label">商品コード・商品名</label>
+					<input class="form-control"
+					@bind="keyword"
+					@bind:event="oninput"
+					placeholder="商品コードまたは商品名を入力" />
+				</div>
+
+				<div class="col-md-4">
+					<label class="form-label">倉庫</label>
+					<select class="form-select"
+					@bind="warehouseId">
+						<option value="">すべて</option>
+						@foreach (var warehouse in warehouses)
+						{
+							<option value="@warehouse.Id">
+								@warehouse.Code - @warehouse.Name
+							</option>
+						}
+					</select>
+				</div>
+
+				<div class="col-md-4">
+					<label class="form-label">ロケーション</label>
+					<select class="form-select"
+					@bind="locationId">
+						<option value="">すべて</option>
+						@foreach (var location in locations)
+						{
+							<option value="@location.Id">
+								@location.LocationCode - @location.LocationName
+							</option>
+
+						}
+					</select>
+				</div>
+
+				<div class="col-md-4 d-flex align-items-end gap-2">
+					<button class="btn btn-primary text-nowrap"
+					@onclick="SearchFormFirstPageAsync"
+					disabled="@isLoading">
+						検索
+					</button>
+
+					<button class="btn btn-outline-secondary text-nowrap"
+					@onclick="ClearSearchAsync"
+					disabled="@isLoading">
+						クリア
+					</button>
+
+				</div>
+			</div>
+		</div>
+	</div>
+
+</div>
+
+@* 在庫一覧 *@
+
+<div class=" card shadow-sm">
+	<div class=" card-header fw-bold d-flex justify-content-between align-items-center">
+		<span>在庫一覧</span>
+		<span class="text-muted small">
+			全 @totalCount 件
+		</span>
+	</div>
+
+	<div class="card-body">
+
+		@if (!string.IsNullOrEmpty(masterErrorMessage))
+		{
+			<div class="alert alert-warning">
+				@masterErrorMessage
+			</div>
+		}
+
+		@if (isLoading)
+		{
+			<div class="text-center py-4">
+				<div class="spinner-border text-primary" role="status">
+					<span class="visually-hidden">Loading...</span>
+				</div>
+				<div class="mt-2">読み込み中...</div>
+			</div>
+
+		}
+		else if (!string.IsNullOrEmpty(errorMessage))
+		{
+			<div class="alert alert-danger">
+				@errorMessage
+			</div>
+		}
+		else if (stocks.Count == 0)
+		{
+			<div class="alert alert-info mb-0">
+				該当する在庫情報はありません。
+			</div>
+		}
+		else
+		{
+			<div class="table-responsive">
+				<table class="table table-striped table-hover align-middle">
+					<thead>
+						<tr>
+							<th>商品コード</th>
+							<th>商品名</th>
+							<th>倉庫コード</th>
+							<th>ロケーションコード</th>
+							<th class="text-end">在庫数量</th>
+							<th class="text-end">引当数量</th>
+							<th class="text-end">引当可能数量</th>
+						</tr>
+					</thead>
+
+					<tbody>
+						@foreach (var item in stocks)
+						{
+							<tr>
+								<td>@item.ProductCode</td>
+								<td>@item.ProductName</td>
+								<td>@item.WarehouseCode</td>
+								<td>@item.LocationCode</td>
+								<td class="text-end">
+									@item.Quantity.ToString("N0")
+								</td>
+								<td class="text-end">
+									<span>
+										@item.ReservedQuantity.ToString("N0")
+									</span>
+								</td>
+								<td class="text-end">
+									@if (item.AvailableQuantity <= 0)
+									{
+										<span class="badge bg-danger">
+											@item.AvailableQuantity.ToString("N0")
+										</span>
+									}
+									else
+									{
+										<span class="text-success">
+											@item.AvailableQuantity.ToString("N0")
+										</span>
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			</div>
+
+			@* 共通ページング *@
+			<Pagination CurrentPage="currentPage"
+						TotalPages="totalPages"
+						TotalCount="totalCount"
+						PageSize="pageSize"
+						OnPageChanged="GoToPageAsync" />
+		}
+	</div>
+
+
+</div>
 @code {
 
+	// 在庫一覧
+	private List<StockResponse> stocks = new();
+
+	// 検索用マスタデータ
+	private List<WarehouseResponse> warehouses = new();
+	private List<LocationResponse> locations = new();
+
+	// 検索条件
+	private string? keyword;
+	private long? warehouseId;
+	private long? locationId;
+
+	private bool isLoading = false;
+
+	private string? errorMessage;
+	private string? masterErrorMessage;
+
+	// ページング
+	private int currentPage = 1;
+	private int pageSize = 10;
+	private int totalCount = 0;
+	private int totalPages = 0;
+
+	protected override async Task OnInitializedAsync()
+	{
+		await LoadMasterDataAsync();
+		await SearchAsync();
+	}
+
+	private async Task LoadMasterDataAsync()
+	{
+		try
+		{
+			warehouses = await StocksService.GetWarehousesAsync() ?? new();
+			locations = await StocksService.GetLocationsAsync() ?? new();
+		}
+		catch (Exception ex)
+		{
+			masterErrorMessage = $"マスタデータの取得に失敗しました。{ex.Message}";
+		}
+	}
+
+	private async Task SearchAsync()
+	{
+		try
+		{
+			isLoading = true;
+			errorMessage = null;
+
+			var response = await StocksService.GetStockListAsync(
+				keyword,
+				warehouseId,
+				locationId,
+				currentPage,
+				pageSize
+			);
+
+			stocks = response?.Items ?? new();
+
+			totalCount = response?.TotalCount ?? 0;
+			currentPage = response?.Page ?? 1;
+
+			totalPages = totalCount == 0
+			? 0
+			: (int)Math.Ceiling(
+			(double)totalCount / pageSize);
+		}
+		catch (Exception ex)
+		{
+			errorMessage =
+				$"在庫一覧の取得に失敗しました。{ex.Message}";
+
+			stocks = new();
+			totalCount = 0;
+			totalPages = 0;
+		}
+		finally
+		{
+			isLoading = false;
+		}
+	}
+
+	private async Task SearchFormFirstPageAsync()
+	{
+		currentPage = 1;
+		await SearchAsync();
+	}
+
+	private async Task ClearSearchAsync()
+	{
+		keyword = null;
+		warehouseId = null;
+		locationId = null;
+
+		currentPage = 1;
+		await SearchAsync();
+	}
+
+	private async Task GoToPageAsync(int page)
+	{
+		currentPage = page;
+		await SearchAsync();
+	}
 }
