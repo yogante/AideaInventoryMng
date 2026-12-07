@@ -1,0 +1,300 @@
+﻿@page "/stocktakes"
+
+@using AideaInventoryMng.Web.Components.Common
+@using AideaInventoryMng.Web.Models.DTO.Stocktakes
+@using AideaInventoryMng.Web.Models.DTO.Warehouses
+@using AideaInventoryMng.Web.Services
+
+@inject NavigationManager Navigation
+@inject StocktakesService StocktakesService
+@inject StocksService StocksService
+
+<PageTitle>棚卸管理</PageTitle>
+
+<div class="container-fluid py-4">
+
+	<div class="d-flex justify-content-between align-items-center mb-4">
+		<h3 class="mb-4">棚卸管理</h3>
+
+		<button class="btn btn-primary"
+				@onclick="GoToCreate">
+			<i class="bi bi-plus-lg me-1"></i>
+			新規棚卸
+		</button>
+	</div>
+
+	@* 検索条件 *@
+	<div class="card shadow-sm mb-4">
+		<div class="card-header fw-bold">
+			検索条件
+		</div>
+
+
+		<div class="card-body">
+			<div class="row g-3">
+
+				<div class="col-md-4">
+					<label class="form-label">倉庫</label>
+					<select class="form-select"
+							@bind="warehouseId">
+						<option value="">すべて</option>
+						@foreach (var warehouse in warehouses)
+						{
+							<option value="@warehouse.Id">
+								@warehouse.Code - @warehouse.Name
+							</option>
+						}
+					</select>
+				</div>
+
+				<div class="col-md-4">
+					<label class="form-label">ステータス</label>
+					<select class="form-select" @bind="status">
+						<option value="">すべて</option>
+						<option value="DRAFT">作成中</option>
+						<option value="IN_PROGRESS">棚卸中</option>
+						<option value="COMPLETED">完了</option>
+						<option value="CANCELLED">キャンセル</option>
+					</select>
+				</div>
+
+				<div class="col-md-4 d-flex align-items-end gap-2">
+					<button class="btn btn-primary text-nowrap"
+							@onclick="SearchFormFirstPageAsync"
+							disabled="@isLoading">
+						検索
+					</button>
+
+					<button class="btn btn-outline-secondary text-nowrap"
+							@onclick="ClearSearchAsync"
+							disabled="@isLoading">
+						クリア
+					</button>
+
+				</div>
+
+			</div>
+		</div>
+
+	</div>
+
+@* 棚卸一覧 *@
+
+<div class=" card shadow-sm">
+	<div class=" card-header fw-bold d-flex justify-content-between align-items-center">
+		<span>棚卸一覧</span>
+		<span class="text-muted small">
+			全 @totalCount 件
+		</span>
+	</div>
+
+	<div class="card-body">
+	
+		@if (!string.IsNullOrEmpty(masterErrorMessage))
+		{
+			<div class="alert alert-warning">
+				@masterErrorMessage
+			</div>
+		}
+
+		@if (isLoading)
+		{
+			<div class="text-center py-4">
+				<div class="spinner-border text-primary" role="status">
+					<span class="visually-hidden">Loading...</span>
+				</div>
+				<div class="mt-2">読み込み中...</div>
+			</div>
+		}
+		else if (!string.IsNullOrEmpty(errorMessage))
+		{
+			<div class="alert alert-danger">
+				@errorMessage
+			</div>
+		}
+		else if (stocktakes.Count == 0)
+		{
+			<div class="alert alert-info mb-0">
+					該当する棚卸情報はありません。
+			</div>
+		}
+		else
+		{
+			<div class="table-responsive">
+				<table class="table table-striped table-hover align-middle">
+					<thead>
+						<tr>
+							<th>ID</th>
+							<th>棚卸日</th>
+							<th>倉庫コード</th>
+							<th>倉庫名</th>
+							<th>ステータス</th>
+							<th class="text-end">明細件数</th>
+							<th>最終更新日時</th>
+						</tr>
+					</thead>
+
+					<tbody>
+						@foreach (var item in stocktakes)
+						{
+							<tr>
+								<td>@item.Id</td>
+								<td>@item.StocktakeDate.ToString("yyyy-MM-dd")</td>
+								<td>@item.WarehouseCode</td>
+								<td>@item.WarehouseName</td>
+								<td>
+									@if (item.Status == "DRAFT")
+									{
+										<span class="badge bg-secondary">作成中</span>
+									}
+									else if (item.Status == "IN_PROGRESS")
+									{
+										<span class="badge bg-primary">棚卸中</span>
+									}
+									else if (item.Status == "COMPLETED")
+									{
+										<span class="badge bg-success">完了</span>
+									}
+									else if (item.Status == "CANCELLED")
+									{
+										<span class="badge bg-danger">キャンセル</span>
+									}
+									else
+									{
+										<span class="badge bg-dark">@item.Status</span>
+									}
+								</td>
+								<td>@item.LineCount.ToString("N0")</td>
+								<td>@item.UpdatedAt.ToLocalTime().ToString("yyyy-MM-dd")</td>
+							</tr>
+						}
+					</tbody>
+
+				</table>
+			</div>			
+
+			@* 共通ページング *@
+			<Pagination CurrentPage="currentPage"
+						TotalPages="totalPages"
+						TotalCount="totalCount"
+						PageSize="pageSize"
+						OnPageChanged="GoToPageAsync" />
+		
+		}
+
+		</div>
+	</div>
+</div>
+
+@code {
+
+	// 検索用マスタデータ
+	private List<WarehouseResponse> warehouses = new();
+
+	// 棚卸一覧
+	private List<StocktakeListItemResponse> stocktakes = new();
+
+	// 検索条件
+	private long? warehouseId;
+	private string? status;
+
+	// 表示状態
+	private bool isLoading = false;
+	private string? errorMessage;
+	private string? masterErrorMessage;
+
+
+	// ページング
+	private int currentPage = 1;
+	private int pageSize = 10;
+	private int totalCount = 0;
+	private int totalPages = 0;
+
+	protected override async Task OnInitializedAsync()
+	{
+		await LoadMasterDataAsync();
+		await SearchAsync();
+	}
+
+	// 倉庫マスタ取得
+	private async Task LoadMasterDataAsync()
+	{
+		try
+		{
+			warehouses = await StocksService.GetWarehousesAsync() ?? new();
+		}
+		catch(Exception ex){
+			masterErrorMessage =
+						$"倉庫マスタの取得に失敗しました。{ex.Message}";
+		}
+	}
+
+	// 棚卸一覧取得
+	private async Task SearchAsync()
+	{
+		try
+		{
+			isLoading = true;
+			errorMessage = null;
+
+			var response = await StocktakesService.GetStocktakeListAsync(
+				warehouseId,
+				status,
+				currentPage,
+				pageSize
+			);
+
+			stocktakes = response?.Items ?? new();
+			totalCount = response?.TotalCount ?? 0;
+			currentPage = response?.Page ?? 1;
+
+			totalPages = totalCount == 0
+			? 0
+			: (int)Math.Ceiling(
+				(double)totalCount / pageSize);
+
+		}
+		catch (Exception ex)
+		{
+			errorMessage =
+						$"棚卸一覧の取得に失敗しました。{ex.Message}";
+
+			stocktakes = new();
+			totalCount = 0;
+			totalPages = 0;
+		}
+		finally
+		{
+			isLoading = false;
+		}
+	}
+
+	// 先頭ページから検索
+	private async Task SearchFormFirstPageAsync()
+	{
+		currentPage = 1;
+		await SearchAsync();
+	}
+
+	// 検索条件クリア
+	private async Task ClearSearchAsync()
+	{
+		warehouseId = null;
+		status = null;
+
+		currentPage = 1;
+		await SearchAsync();
+	}
+
+	// ページ切り替え
+	private async Task GoToPageAsync(int page)
+	{
+		currentPage = page;
+		await SearchAsync();
+	}
+
+	private void GoToCreate()
+	{
+		Navigation.NavigateTo("/stocktakes/create");
+	}
+}

@@ -1,0 +1,147 @@
+﻿@page "/stocktakes/create"
+
+@using AideaInventoryMng.Web.Models.DTO.Stocktakes
+@using AideaInventoryMng.Web.Models.DTO.Warehouses
+@using AideaInventoryMng.Web.Services
+
+@inject StocktakesService StocktakesService
+@inject StocksService StocksService
+@inject NavigationManager Navigation
+
+<PageTitle>新規棚卸</PageTitle>
+
+<div class="container-fluid">
+	<div class="d-flex justify-content-between align-items-center mb-4">
+		<h3>新規棚卸</h3>
+		<button class="btn btn-outline-secondary"
+		@onclick="BackToList">
+		一覧に戻る</button>
+	</div>
+
+
+	<div class="card">
+		<div class="card-header">
+			棚卸情報
+		</div>
+
+		<div class="card-body">
+			@if (!string.IsNullOrWhiteSpace(errorMessage))
+			{<div class="alert alert-danger">
+					@errorMessage
+			</div>
+			
+			}
+			<div class="mb-3">
+				<label class="form-label">倉庫 <span class="text-danger">*</span></label>
+
+				<InputSelect class="form-select"
+				@bind-Value="warehouseId">
+					<option value="">倉庫を選択してください</option>
+
+					@foreach(var warehouse in warehouses){
+						<option value="@warehouse.Id">
+							@warehouse.Code - @warehouse.Name
+						</option>
+					}
+
+				</InputSelect>
+			</div>
+
+			<div class="mb-3">
+				<label class="form-label">棚卸日 <span class="text-danger">*</span></label>
+
+				<InputDate class="form-control"
+							 @bind-Value="stocktakeDate" />
+			</div>
+
+			<div class="mt-4">
+				<button class="btn btn-primary me-2"
+				@onclick="CreateAsync"
+						disabled="@isSubmitting">
+					@(isSubmitting ? "登録中..." : "登録")
+				</button> 
+				<button class="btn btn-secondary"
+						@onclick="BackToList"
+						disabled="@isSubmitting">
+					キャンセル
+				</button>
+			</div>
+
+		</div>
+	</div>
+
+</div>
+
+@code {
+
+	private List<WarehouseResponse> warehouses = new();
+
+	private long? warehouseId;
+	private DateOnly stocktakeDate = DateOnly.FromDateTime(DateTime.Today);
+
+	private string? errorMessage;
+	private bool isSubmitting;
+
+	protected override async Task OnInitializedAsync()
+	{
+		try
+		{
+			warehouses = await StocksService.GetWarehousesAsync() 
+			?? new List<WarehouseResponse>();
+		}
+		catch (Exception ex)
+		{
+			errorMessage = $"倉庫一覧の取得に失敗しました：{ex.Message}";
+		}
+
+	}
+
+
+	private async Task CreateAsync()
+	{
+		errorMessage = null;
+
+		if (!warehouseId.HasValue)
+		{
+			errorMessage = "倉庫を選択してください。";
+			return;
+		}
+
+		isSubmitting = true;
+
+		try
+		{
+			var request = new CreateStocktakeRequest
+				{
+					WarehouseId = warehouseId.Value,
+					StocktakeDate = stocktakeDate
+				};
+
+			var response = await StocktakesService.CreateStocktakeAsync(request);
+
+			if (response == null)
+			{
+				errorMessage = "棚卸データの登録に失敗しました。";
+				return;
+			}
+
+			Navigation.NavigateTo("/stocktakes");
+		}
+		catch (Exception ex)
+		{
+			errorMessage = $"登録に失敗しました：{ex.Message}";
+
+		}
+		finally
+		{
+			isSubmitting = false;
+		}
+
+	}
+
+	private void BackToList()
+	{
+		Navigation.NavigateTo("/stocktakes");
+	}
+
+}

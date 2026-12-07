@@ -249,6 +249,85 @@ namespace AideaInventoryMng.Controllers
             return Ok(response);
         }
 
+        [HttpGet]
+        public async Task<ActionResult<StocktakeListResponse>> GetStocktakes (
+            [FromQuery] long? warehouseId,
+            [FromQuery] string? status,
+            [FromQuery] int page = 1,
+            [FromQuery] int pageSize = 10)
+        {
+            // ① ページングの入力確認
+            if (page < 1)
+            {
+                page = 1;
+            }
+
+            if (pageSize < 1)
+            {
+                pageSize = 10;
+            }
+
+            if (pageSize > 100)
+            {
+                pageSize = 100;
+            }
+
+            // ② 棚卸データを取得するクエリを作成
+            var query = _context.Stocktakes
+                .AsNoTracking()
+                .AsQueryable();
+
+            // ③ 倉庫IDによる絞り込み
+            if (warehouseId.HasValue)
+            {
+                query = query.Where(s =>
+                s.WarehouseId == warehouseId.Value);
+            }
+
+            // ④ ステータスによる絞り込み
+            if (!string.IsNullOrWhiteSpace(status))
+            {
+                query = query.Where(s =>
+                s.Status == status);
+            }
+
+            // ⑤ 検索結果の総件数を取得
+            var totalCount = await query.CountAsync();
+
+            // ⑥ 棚卸一覧を取得
+            var items = await query
+                .OrderByDescending(s => s.StocktakeDate)
+                .ThenByDescending(s => s.Id)
+                .Skip((page - 1) * pageSize)
+                .Take(pageSize)
+                .Select(s => new StocktakeListItemResponse
+                {
+                    Id = s.Id,
+                    WarehouseId = s.WarehouseId,
+                    WarehouseCode = s.Warehouse.Code,
+                    WarehouseName = s.Warehouse.Name,
+                    StocktakeDate = s.StocktakeDate,
+                    Status = s.Status,
+                    LineCount =_context.StocktakeLines
+                    .Count(l=> l.StocktakeId == s.Id),
+                    CreatedAt = s.CreatedAt,
+                    UpdatedAt = s.UpdatedAt
+                }).ToListAsync();
+
+            // ⑦ レスポンスを作成
+            var response = new StocktakeListResponse
+            {
+                Items = items,
+                TotalCount = totalCount,
+                Page = page,
+                PageSize = pageSize
+            };
+
+
+            return Ok(response);
+
+        }
+
         [HttpPut("{id:long}/lines/{lineId:long}")]
         public async Task<ActionResult<StocktakeLineResponse>> UpdateStocktakeLine(
             long id,
