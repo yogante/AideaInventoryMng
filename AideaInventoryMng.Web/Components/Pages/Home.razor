@@ -1,8 +1,10 @@
 ﻿@page "/"
+@using AideaInventoryMng.Web.Models.DTO.Dashboard
+
 
 <PageTitle>Dashboard</PageTitle>
 
-<div class="container-fluid">
+<div class="container-fluid dashboard">
 
     <!-- ページ見出し -->
     <div class="mb-4">
@@ -12,59 +14,100 @@
         </p>
     </div>
 
-    <!-- サマリーカード -->
-    <div class="row g-3 mb-4">
+    @if (_isLoading)
+    {
+        <div class="text-center py-5">
+            <div class="spinner-border text-primary" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            <p class="text-muted mt-2">データを読み込んでいます...</p>
+        </div>
+        
+    }
+    else if (!string.IsNullOrEmpty(_errorMessage))
+    {
+        <div>
+            <h5 class="alert-heading">データを取得できませんでした</h5>
+            <p class="mb-0">@_errorMessage</p>
+            <button class="btn btn-outline-danger btn-sm mt-3"
+                    @onclick="LoadDashboardAsync">
+                再読み込み
+            </button>
+        </div>
+    }
 
-        <!-- 商品数 -->
-        <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted mb-2">商品数</div>
-                    <div class="fs-2 fw-bold">--</div>
+    else if (_dashboard is not null) {
+        <!-- サマリーカード -->
+        <div class="row g-3 mb-4">
+
+            <!-- 商品数 -->
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted mb-2">商品数</div>
+                        <div class="fs-2 fw-bold">--</div>
+                    </div>
                 </div>
+            </div>
+
+            <!-- 在庫拠点数 -->
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted mb-2">在庫拠点数</div>
+                        <div class="fs-2 fw-bold">--</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 入庫件数 -->
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted mb-2">入庫件数</div>
+                        <div class="fs-2 fw-bold">--</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 出庫件数 -->
+            <div class="col-12 col-sm-6 col-xl-3">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="text-muted mb-2">出庫件数</div>
+                        <div class="fs-2 fw-bold">--</div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- 在庫メニュー案内 -->
+        <div class="card shadow-sm">
+            <div class="card-body">
+                <h2 class="h5 mb-3">在庫メニュー</h2>
+                <p class="text-muted mb-0">
+                    左側のメニューから各機能を選択してください。
+                </p>
             </div>
         </div>
 
-        <!-- 在庫拠点数 -->
-        <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted mb-2">在庫拠点数</div>
-                    <div class="fs-2 fw-bold">--</div>
-                </div>
-            </div>
+        <div class="text-end small text-muted">
+            DashboardデータをAPIから取得しています。
         </div>
 
-        <!-- 入庫件数 -->
-        <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted mb-2">入庫件数</div>
-                    <div class="fs-2 fw-bold">--</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- 出庫件数 -->
-        <div class="col-12 col-sm-6 col-xl-3">
-            <div class="card shadow-sm h-100">
-                <div class="card-body">
-                    <div class="text-muted mb-2">出庫件数</div>
-                    <div class="fs-2 fw-bold">--</div>
-                </div>
-            </div>
-        </div>
-
-    </div>
-
-    <!-- 在庫メニュー案内 -->
-    <div class="card shadow-sm">
-        <div class="card-body">
-            <h2 class="h5 mb-3">在庫メニュー</h2>
-            <p class="text-muted mb-0">
-                左側のメニューから各機能を選択してください。
-            </p>
-        </div>
-    </div>
-
+    }
 </div>
+
+@code 
+{
+    private DashboardResponse _dashboard = new();
+    private bool _isLoading = false;
+    private string? _errorMessage;
+
+
+    private void LoadDashboardAsync()
+    {
+        
+    }
+}
