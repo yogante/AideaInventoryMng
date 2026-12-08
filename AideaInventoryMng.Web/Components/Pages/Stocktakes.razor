@@ -131,6 +131,7 @@
 							<th>ステータス</th>
 							<th class="text-end">明細件数</th>
 							<th>最終更新日時</th>
+							<th class="text-center">操作</th>
 						</tr>
 					</thead>
 
@@ -166,6 +167,12 @@
 								</td>
 								<td>@item.LineCount.ToString("N0")</td>
 								<td>@item.UpdatedAt.ToLocalTime().ToString("yyyy-MM-dd")</td>
+								<td>
+									<button class="btn btn-sm btn-outline-primary"
+											@onclick="() => GoToDetail(item.Id)">
+										詳細
+									</button>
+								</td>
 							</tr>
 						}
 					</tbody>
@@ -293,8 +300,16 @@
 		await SearchAsync();
 	}
 
+	// 棚卸作成画面へ遷移
 	private void GoToCreate()
 	{
 		Navigation.NavigateTo("/stocktakes/create");
 	}
+
+	// 棚卸詳細画面へ遷移
+	private void GoToDetail(long id)
+	{
+		Navigation.NavigateTo($"/stocktakes/{id}");
+	}
+
 }

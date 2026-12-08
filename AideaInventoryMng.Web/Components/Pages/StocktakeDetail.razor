@@ -1,0 +1,286 @@
+﻿@page "/stocktakes/{Id:long}"
+@using AideaInventoryMng.Web.Models.DTO.Stocktakes
+@using AideaInventoryMng.Web.Models.DTO.Warehouses
+@using AideaInventoryMng.Web.Services
+
+@inject StocktakesService StocktakesService
+@inject StocksService StocksService
+@inject NavigationManager Navigation
+
+<PageTitle>棚卸詳細</PageTitle>
+
+<h3>棚卸詳細</h3>
+
+@if (isLoading)
+{
+    <p>読み込み中...</p>
+}
+else if (!string.IsNullOrWhiteSpace(errorMessage))
+{
+    <div class="alert alert-danger">
+        @errorMessage
+    </div>
+}
+else if (stocktake != null)
+{
+    <div class="card mb-3">
+        <div class=" card-body">
+            <p><strong>棚卸ID：</strong>@stocktake.Id</p>
+            <p><strong>倉庫：</strong>@warehouseName</p>
+            <p><strong>棚卸日：</strong>@stocktake.StocktakeDate.ToString("yyyy-MM-dd")</p>
+            <p><strong>ステータス：</strong>@stocktake.Status</p>
+        </div>
+    </div>
+
+    <div class="mb-3">
+        @if (stocktake.Status == "DRAFT")
+        {
+            <button class="btn btn-primary me-2"
+            @onclick="StartAsync">
+                棚卸開始
+            </button>
+        }
+        @if (stocktake.Status == "DRAFT" || stocktake.Status =="IN_PROGRESS" )
+        {
+            <button class=" btn btn-danger"
+            @onclick="CancelAsync">
+                キャンセル
+            </button>
+            
+        }
+        @if (stocktake.Status == "IN_PROGRESS")
+        {
+            <button class="btn btn-success"
+                    @onclick="CompleteAsync"
+                    disabled="@(!AllQuantitiesEntered)">
+                棚卸確定
+            </button>
+        }
+
+        <button class=" btn btn-secondary ms-2"
+            @onclick="GoToList">
+            一覧へ戻る
+        </button>
+        
+    </div>
+
+    @if (stocktake.Status == "DRAFT")
+    {
+        <div class="alert alert-info">
+            棚卸を開始すると、対象倉庫の在庫明細が作成されます。
+        </div>
+    }
+    else if (stocktake.Lines.Count == 0)
+    {
+        <div class="alert alert-warning">
+            棚卸明細がありません。
+        </div>
+    }
+    else
+    {
+        <table class=" table table-bordered table-striped">
+            <thead>
+                <tr>
+                    <th>商品コード</th>
+                    <th>商品名</th>
+                    <th>ロケーション</th>
+                    <th class="text-end">帳簿数量</th>
+                    <th class="text-end">実棚数量</th>
+                    <th class="text-end">差異数量</th>
+                    @if (stocktake.Status == "IN_PROGRESS")
+                    {
+                        <th>操作</th>
+                    }
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var line in stocktake.Lines)
+                {
+                    <tr>
+                        <td>@line.ProductCode</td>
+                        <td>@line.ProductName</td>
+                        <td>@line.LocationCode</td>
+                        <td class="text-end">@line.BookQuantity</td>
+                        <td class="text-end">
+                            @if (stocktake.Status == "IN_PROGRESS")
+                            {
+                                <input type="number"
+                                       class="form-control form-control-sm"
+                                       min="0"
+                                       @bind="actualQuantities[line.Id]" />
+
+                            }
+                            else
+                            {
+                                @line.ActualQuantity
+                            }
+                        </td>
+                        <td class="text-end">
+                            @if (actualQuantities.TryGetValue(line.Id, out var actual) 
+                            && actual.HasValue)
+                            {
+                                @(actual.Value - line.BookQuantity)
+                            }
+                            else
+                            {
+                                @line.DifferenceQuantity 
+                            }
+                        </td>
+
+                        @if (stocktake.Status == "IN_PROGRESS")
+                        {
+                            <td>
+                                <button class="btn btn-sm btn-outline-primary"
+                                @onclick="()=> SaveLineAsync(line.Id)">
+                                    更新
+                                </button>
+                            </td>
+                        }
+
+                    </tr>
+                }
+            </tbody>
+        </table>
+    }
+}
+
+@code {
+    [Parameter]
+    public long Id { get; set; }
+
+    private StocktakeDetailResponse? stocktake;
+    private List<WarehouseResponse> warehouses = new();
+
+    private Dictionary<long, int?> actualQuantities = new();
+
+    private string warehouseName = string.Empty;
+    private string? errorMessage;
+
+    private bool isLoading = true;
+
+    private bool AllQuantitiesEntered =>
+        stocktake != null &&
+        stocktake.Lines.Count > 0 &&
+        stocktake.Lines.All(line =>
+            actualQuantities.TryGetValue(line.Id, out var quantity) &&
+            quantity.HasValue &&
+            quantity.Value >= 0);
+
+    protected override async Task OnParametersSetAsync()
+    {
+        await LoadAsync();
+    }
+
+
+    private async Task LoadAsync()
+    {
+        try
+        {
+            isLoading = true;
+            errorMessage = null;
+
+            warehouses = await StocksService.GetWarehousesAsync();
+
+            stocktake = await StocktakesService.GetStocktakeDetailAsync(Id);
+
+            if (stocktake == null)
+            {
+                errorMessage = "棚卸情報を取得できませんでした。";
+                return;
+            }
+
+            warehouseName = warehouses
+               .FirstOrDefault(w => w.Id == stocktake.WarehouseId)?.Name
+               ?? $"倉庫ID：{stocktake.WarehouseId}";
+
+            actualQuantities = stocktake.Lines.ToDictionary(
+                line => line.Id,
+                line => line.ActualQuantity);
+
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"棚卸情報の取得に失敗しました：{ex.Message}";  
+        }
+        finally
+        {
+            isLoading = false;
+        }
+    }
+
+
+    private async Task StartAsync()
+    {
+        try
+        {
+            await StocktakesService.StartStocktakeAsync(Id);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"棚卸開始に失敗しました：{ex.Message}";
+        }
+
+    }
+    private async Task CancelAsync()
+    {
+        try
+        {
+            await StocktakesService.CancelStocktakeAsync(Id);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"棚卸キャンセルに失敗しました：{ex.Message}";
+        }
+    }
+
+    private async Task CompleteAsync()
+    {
+        try
+        {
+            await StocktakesService.CompleteStocktakeAsync(Id);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"棚卸確定に失敗しました：{ex.Message}";
+        }
+    }
+
+
+    private async Task SaveLineAsync(long lineId)
+    {
+        if (!actualQuantities.TryGetValue(lineId, out var quantity) ||
+        !quantity.HasValue ||
+        quantity.Value < 0)
+        {
+            errorMessage = "実棚数量には0以上の数値を入力してください。";
+            return;
+        }
+
+        try
+        {
+            await StocktakesService.UpdateStocktakeLineAsync(
+            Id,
+            lineId,
+            new UpdateStocktakeLineRequest
+            {
+            ActualQuantity = quantity.Value    
+            });
+
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            errorMessage = $"実棚数量の更新に失敗しました：{ex.Message}";
+        }
+    }
+
+
+    private void GoToList()
+    {
+        Navigation.NavigateTo("/stocktakes");
+    }
+
+}

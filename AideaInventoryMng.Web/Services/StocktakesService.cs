@@ -1,5 +1,6 @@
 ﻿using System.Net.Http.Json;
 using AideaInventoryMng.Web.Models.DTO.Stocktakes;
+using Microsoft.AspNetCore.Http.HttpResults;
 
 namespace AideaInventoryMng.Web.Services
 {
@@ -46,11 +47,92 @@ namespace AideaInventoryMng.Web.Services
             CreateStocktakeRequest request)
         {
             var response = await _http.PostAsJsonAsync(
-                "api/stocktakes", request);
+                "api/Stocktakes", request);
 
             response.EnsureSuccessStatusCode();
 
             return await response.Content.ReadFromJsonAsync<StocktakeResponse>();
+        }
+
+        // 棚卸詳細取得
+        public async Task<StocktakeDetailResponse?> GetStocktakeDetailAsync(
+        long id) 
+        { 
+            return await _http.GetFromJsonAsync<StocktakeDetailResponse>(
+                $"api/Stocktakes/{id}"); 
+        }  
+        //棚卸開始
+        public async Task<StocktakeResponse?> StartStocktakeAsync(
+            long id) 
+        {
+            var response = await _http.PostAsync(
+                $"api/Stocktakes/{id}/start", null);
+
+            response.EnsureSuccessStatusCode();
+
+            return await response.Content.ReadFromJsonAsync<StocktakeResponse>();
+        }
+        
+        //実棚数量更新
+        public async Task<StocktakeLineResponse?> UpdateStocktakeLineAsync(
+            long stocktakeId,
+            long lineId,
+            UpdateStocktakeLineRequest request) 
+        {
+            var response = await _http.PutAsJsonAsync(
+                $"api/Stocktakes/{stocktakeId}/lines/{lineId}", 
+                request);
+
+            response.EnsureSuccessStatusCode();
+
+            return await response.Content.ReadFromJsonAsync<StocktakeLineResponse>();
+        }
+
+        ////棚卸確定
+        //public async Task<StocktakeResponse?> CompleteStocktakeAsync(long id) 
+        //{
+        //    var response = await _http.PostAsync(
+        //        $"api/Stocktakes/{id}/complete", null);
+
+        //    response.EnsureSuccessStatusCode();
+
+        //    return await response.Content.ReadFromJsonAsync<StocktakeResponse>();
+        //}
+
+        // 棚卸確定
+        public async Task<StocktakeResponse?> CompleteStocktakeAsync(long id)
+        {
+            var response = await _http.PostAsync(
+                $"api/Stocktakes/{id}/complete", null);
+
+            // APIから返されたエラー内容を取得
+            var responseBody = await response.Content.ReadAsStringAsync();
+
+            if (!response.IsSuccessStatusCode)
+            {
+                throw new HttpRequestException(
+                    $"HTTP {(int)response.StatusCode} ({response.StatusCode})：" +
+                    responseBody);
+            }
+
+            return System.Text.Json.JsonSerializer.Deserialize<StocktakeResponse>(
+                responseBody,
+                new System.Text.Json.JsonSerializerOptions
+                {
+                    PropertyNameCaseInsensitive = true
+                });
+        }
+
+        //棚卸キャンセル
+        public async Task<StocktakeResponse?> CancelStocktakeAsync(long id) 
+        { 
+            var response = await _http.PostAsync(
+                $"api/Stocktakes/{id}/cancel", null);
+
+            response.EnsureSuccessStatusCode();
+
+            return await response.Content.ReadFromJsonAsync<StocktakeResponse>();
+
         }
 
     }
