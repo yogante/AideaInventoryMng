@@ -22,6 +22,7 @@ namespace AideaInventoryMng.Web
             builder.Services.AddScoped<ReservationsService>();
             builder.Services.AddScoped<StocksService>();
             builder.Services.AddScoped<StocktakesService>();
+            builder.Services.AddScoped<DashboardService>();
 
             var app = builder.Build();
 

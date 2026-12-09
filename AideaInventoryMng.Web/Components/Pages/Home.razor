@@ -1,6 +1,8 @@
 ﻿@page "/"
 @using AideaInventoryMng.Web.Models.DTO.Dashboard
+@using AideaInventoryMng.Web.Services
 
+@inject DashboardService DashboardService
 
 <PageTitle>Dashboard</PageTitle>
 
@@ -36,16 +38,22 @@
         </div>
     }
 
-    else if (_dashboard is not null) {
-        <!-- サマリーカード -->
+    else if (_dashboard is not null) 
+    {
+        <!-- KPIカード -->
         <div class="row g-3 mb-4">
 
             <!-- 商品数 -->
             <div class="col-12 col-sm-6 col-xl-3">
                 <div class="card shadow-sm h-100">
                     <div class="card-body">
-                        <div class="text-muted mb-2">商品数</div>
-                        <div class="fs-2 fw-bold">--</div>
+                        <div class="text-muted mb-2">登録商品数</div>
+                        <div class="fs-2 fw-bold">
+                            @_dashboard.Summary.ProductCount
+                        </div>
+                        <div class="small text-muted"
+                            >登録されている商品
+                        </div>
                     </div>
                 </div>
             </div>
@@ -54,60 +62,289 @@
             <div class="col-12 col-sm-6 col-xl-3">
                 <div class="card shadow-sm h-100">
                     <div class="card-body">
-                        <div class="text-muted mb-2">在庫拠点数</div>
-                        <div class="fs-2 fw-bold">--</div>
+                        <div class="text-muted mb-2">倉庫数</div>
+                        <div class="fs-2 fw-bold">
+                            @_dashboard.Summary.WarehouseCount
+                        </div>
+                        <div class="small text-muted">
+                            登録されている倉庫
+                        </div>
                     </div>
                 </div>
             </div>
 
             <!-- 入庫件数 -->
             <div class="col-12 col-sm-6 col-xl-3">
-                <div class="card shadow-sm h-100">
+                <div class="card shadow-sm h-100 border-start border-success border-4">
                     <div class="card-body">
-                        <div class="text-muted mb-2">入庫件数</div>
-                        <div class="fs-2 fw-bold">--</div>
+                        <div class="text-muted mb-2">今月の入庫件数</div>
+                        <div class="fs-2 fw-bold text-success">
+                            @_dashboard.Summary.MonthlyReceiptCount
+                        </div>
+                        <div class="small text-muted">
+                            当月の入庫実績
+                        </div>
                     </div>
                 </div>
             </div>
 
             <!-- 出庫件数 -->
             <div class="col-12 col-sm-6 col-xl-3">
-                <div class="card shadow-sm h-100">
+                <div class="card shadow-sm h-100 border-start border-danger border-4">
                     <div class="card-body">
-                        <div class="text-muted mb-2">出庫件数</div>
-                        <div class="fs-2 fw-bold">--</div>
+                        <div class="text-muted mb-2">今月の出庫件数</div>
+                        <div class="fs-2 fw-bold">
+                            @_dashboard.Summary.MonthlyIssueCount
+                        </div>
+                        <div class="small text-muted">
+                            当月の出庫実績
+                        </div>
                     </div>
                 </div>
             </div>
 
         </div>
 
-        <!-- 在庫メニュー案内 -->
-        <div class="card shadow-sm">
+        <!-- 月別入出庫実績  ----　グラフ追加の時に利用
+        <div class="card shadow-sm mb-4">
             <div class="card-body">
-                <h2 class="h5 mb-3">在庫メニュー</h2>
-                <p class="text-muted mb-0">
-                    左側のメニューから各機能を選択してください。
-                </p>
+                <div class="d-flex justify-content-between align-content-center mb-3">
+                    <h2 class="h5 mb-0">月別入出庫実績</h2>
+                    <div class="small">
+                        <span class="text-success me-3">● 入庫</span>
+                        <span class="text-danger">● 出庫</span>
+                    </div>
+                </div>
+            </div>
+        </div> -->
+
+        <!-- 在庫不足商品・最近の入出庫履歴 -->
+
+        <div class="row g-3 mb-4">
+
+            <!-- 在庫不足商品 -->
+            <div class="col-12 col-xl-5">
+                <div class="card shadow-sm h-100">
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h2 class="h5 mb-0">在庫不足商品</h2>
+                            <span class="badge bg-danger">
+                                @_dashboard.Summary.LowStockProductCount 件
+                            </span>
+                        </div>
+
+                        @if (_dashboard.Summary.LowStockProductCount == 0)
+                        {
+                            <div class="alert alert-success mb-0">
+                                在庫不足の商品はありません。
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>商品</th>
+                                            <th class="text-end">利用可能</th>
+                                            <th class="text-end">最低在庫</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody>
+                                        @foreach (var product in _dashboard.LowStockProducts)
+                                        {
+                                            <tr>
+                                                <td>
+                                                    <div class="fw-semibold">
+                                                        @product.ProductName
+                                                    </div>
+                                                    <div class="small text-muted">
+                                                        @product.ProductCode
+                                                    </div>
+                                                </td>
+                                                <td class=" text-end text-danger fw-bold">
+                                                    @product.AvailableQuantity
+                                                </td>
+                                                <td class="text-end">
+                                                    @product.MinStockQuantity
+                                                </td>
+                                            </tr>
+                                            
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+
+
+                    </div>
+                </div>
+            </div>
+
+                <!-- 最近の入出庫履歴 -->
+            <div class="col-12 col-xl-7">
+                <div class="card shadow-sm h-100">
+
+                    <div class="card-body">
+                        <div class="d-flex justify-content-between align-items-center mb-3">
+                            <h2 class="h5 mb-0">最近の入出庫履歴</h2>
+
+                            <span class="badge bg-secondary">
+                                @_dashboard.RecentMovements.Count 件
+                            </span>
+                        </div>
+
+                        @if (_dashboard.RecentMovements.Count == 0)
+                        {
+                            <p class="text-muted mb-0">
+                                入出庫履歴はありません。
+                            </p>
+                        }
+                        else
+                        {
+                            <div class="table-responsive">
+                                <table class="table table-sm table-hover align-middle mb-0">
+                                    <thead class="table-light">
+                                        <tr>
+                                            <th>日時</th>
+                                            <th>区分</th>
+                                            <th>商品</th>
+                                            <th>倉庫・ロケーション</th>
+                                            <th class="text-end">数量</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        @foreach (var movement in _dashboard.RecentMovements)
+                                        {
+                                            <tr>
+                                                <td class="text-nowrap small">
+                                                    @movement.OccurredAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")
+                                                </td>
+                                                <td>
+                                                        <span class="badge @GetMovementBadgeClass(movement.MovementType)">
+                                                        @GetMovementLabel(movement.MovementType)
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    <div class="fw-semibold">
+                                                        @movement.ProductName
+                                                    </div>
+                                                    <div class="small text-muted">
+                                                        @movement.ProductCode
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <div class="fw-semibold">
+                                                        @movement.WarehouseName
+                                                    </div>
+                                                    <div class="small text-muted">
+                                                        @movement.LocationCode
+                                                        (@movement.LocationName)
+                                                    </div>
+                                                </td>
+                                                <td class="text-end fw-semibold @GetQuantityTextClass(movement.QuantityChange)">
+                                                    @FormatQuantity(movement.QuantityChange)
+                                                </td>
+                                            </tr>
+                                        }
+                                    </tbody>
+                                </table>
+                            </div>
+                        }
+                    
+                    </div>
+                </div>
             </div>
         </div>
-
         <div class="text-end small text-muted">
             DashboardデータをAPIから取得しています。
         </div>
-
     }
 </div>
 
 @code 
 {
     private DashboardResponse _dashboard = new();
-    private bool _isLoading = false;
+    private bool _isLoading = true;
     private string? _errorMessage;
 
-
-    private void LoadDashboardAsync()
+    // 画面初期表示時に実行
+    protected override async Task OnInitializedAsync()
     {
-        
+        await LoadDashboardAsync();
     }
+
+    private async Task LoadDashboardAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        try
+        {
+            _dashboard = await DashboardService.GetDashboardAsync();
+
+            if (_dashboard is null)
+            {
+                _errorMessage = "Dashboardデータを取得できませんでした。";
+            }
+        }
+        catch (HttpRequestException)
+        {
+            _errorMessage =
+                "APIに接続できません。APIプロジェクトが起動しているか確認してください。";
+        }
+        catch (Exception)
+        {
+            _errorMessage =
+                "Dashboardの読み込み中にエラーが発生しました。";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+
+    }
+
+    // 入出庫区分の表示名
+    private static string GetMovementLabel(string movementType)
+    {
+        return movementType switch
+        {
+            "RECEIPT" => "入庫",
+            "ISSUE" => "出庫",
+            "STOCKTAKE_ADJUST" => "棚卸調整",
+            _ => movementType
+        };
+    }
+
+
+    // 入出庫区分のバッジ色
+    private static string GetMovementBadgeClass(string movementType)
+    {
+        return movementType switch
+        {
+            "RECEIPT" => "bg-success",
+            "ISSUE" => "bg-danger",
+            "STOCKTAKE_ADJUST" => "bg-warning text-dark",
+            _ => "bg-secondary"
+        };
+    }
+
+    // 数量の文字色
+    private static string GetQuantityTextClass(int quantity)
+    {
+        return quantity >= 0 ? "text-success" : "text-danger";
+    }
+
+    // 数量の表示形式
+    private static string FormatQuantity(int quantity)
+    {
+        return quantity > 0 ? $"+{quantity}" : quantity.ToString();
+    }
+
+
 }
+
+
+
