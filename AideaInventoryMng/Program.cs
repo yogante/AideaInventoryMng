@@ -1,5 +1,6 @@
 
 using AideaInventoryMng.Data;
+using AideaInventoryMng.Services;
 using Microsoft.EntityFrameworkCore;
 
 namespace AideaInventoryMng
@@ -12,6 +13,9 @@ namespace AideaInventoryMng
 
             // Add services to the container. Controller登録
             builder.Services.AddControllers();
+
+            builder.Services.AddScoped<StockReservationValidator>();
+            builder.Services.AddScoped<StockReleaseValidator>();
 
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             // builder.Services.AddOpenApi();
@@ -28,7 +32,7 @@ namespace AideaInventoryMng
 
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
             options.UseNpgsql(connectionString));
-
+ 
             var app = builder.Build();
 
             // Configure the HTTP request pipeline.

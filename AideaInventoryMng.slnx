@@ -1,4 +1,5 @@
 <Solution>
+  <Project Path="AideaInventoryMng.Tests/AideaInventoryMng.Tests.csproj" Id="ed87c154-4412-48e7-94d5-9fd50b5c49e6" />
   <Project Path="AideaInventoryMng.Web/AideaInventoryMng.Web.csproj" Id="b63e4043-7eda-4f3b-8095-6133b11e96aa" />
   <Project Path="AideaInventoryMng/AideaInventoryMng.csproj" />
 </Solution>

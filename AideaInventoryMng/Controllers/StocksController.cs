@@ -3,6 +3,7 @@ using AideaInventoryMng.DTO.Reservations;
 using AideaInventoryMng.DTO.Stocks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using AideaInventoryMng.Services;
 
 namespace AideaInventoryMng.Controllers
 {
@@ -11,10 +12,17 @@ namespace AideaInventoryMng.Controllers
     public class StocksController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
+        private readonly StockReservationValidator _reservationValidator;
+        private readonly StockReleaseValidator _releaseValidator;
 
-        public StocksController(ApplicationDbContext context)
+        public StocksController(
+                ApplicationDbContext context,
+                StockReservationValidator reservationValidator,
+                StockReleaseValidator releaseValidator)
         {
             _context = context;
+            _reservationValidator = reservationValidator;
+            _releaseValidator = releaseValidator;
         }
 
         [HttpPost("reserve")]
@@ -114,12 +122,36 @@ namespace AideaInventoryMng.Controllers
                 });
             }
 
-            // ⑧ 引当可能数量を計算
-            var availableQuantity =
-                stock.Quantity - stock.ReservedQuantity;
+            //// ⑧ 引当可能数量を計算
+            //var availableQuantity = stock.AvailableQuantity;
 
-            // 在庫の整合性確認
-            if (availableQuantity < 0)
+            //// 在庫の整合性確認
+            //if (availableQuantity < 0)
+            //{
+            //    return Conflict(new
+            //    {
+            //        code = "INVALID_STATE",
+            //        message = "在庫数量が引当数量を下回っています。"
+            //    });
+            //}
+
+            //// ⑨ 引当可能数量を確認
+            //if (request.Quantity > availableQuantity)
+            //{
+            //    return Conflict(new
+            //    {
+            //        code = "INSUFFICIENT_STOCK",
+            //        message = "引当可能数量を超えているため、引当できません。"
+            //    });
+            //}
+
+            // TESTでDI作ったので、下記に書き換える
+
+            // ⑧・⑨ 引当可能か判定
+            var reservationResult = _reservationValidator.Validate(
+                stock, request.Quantity);
+
+            if (reservationResult == StockReservationResult.InvalidState)
             {
                 return Conflict(new
                 {
@@ -128,8 +160,7 @@ namespace AideaInventoryMng.Controllers
                 });
             }
 
-            // ⑨ 引当可能数量を確認
-            if (request.Quantity > availableQuantity)
+            if (reservationResult == StockReservationResult.InsufficientStock)
             {
                 return Conflict(new
                 {
@@ -137,6 +168,7 @@ namespace AideaInventoryMng.Controllers
                     message = "引当可能数量を超えているため、引当できません。"
                 });
             }
+
 
             // ⑩ 引当数量を加算
             stock.ReservedQuantity += request.Quantity;
@@ -179,8 +211,7 @@ namespace AideaInventoryMng.Controllers
                 LocationCode = location.LocationCode,
                 Quantity = stock.Quantity,
                 ReservedQuantity = stock.ReservedQuantity,
-                AvailableQuantity =
-                    stock.Quantity - stock.ReservedQuantity,
+                AvailableQuantity = stock.AvailableQuantity,
                 Version = stock.Version
             };
 
@@ -285,8 +316,42 @@ namespace AideaInventoryMng.Controllers
                 });
             }
 
-            // ⑧ 引当数量を確認
-            if (request.Quantity > stock.ReservedQuantity)
+            //// ⑧ 引当数量を確認
+            //if (request.Quantity > stock.ReservedQuantity)
+            //{
+            //    return Conflict(new
+            //    {
+            //        code = "INSUFFICIENT_RESERVATION",
+            //        message = "解除数量が現在の引当数量を超えています。"
+            //    });
+            //}
+
+            // ⑧ Validatorで引当解除の条件を確認
+            var releaseResult = _releaseValidator.Validate(stock, request.Quantity);
+
+            // 在庫データに不整合がある場合
+            if (releaseResult == StockReleaseResult.InvalidState)
+            {
+                return Conflict(new
+                {
+                    code = "INVALID_STATE",
+                    message = "在庫数量または引当数量に不整合があります。"
+                });
+            }
+
+            // 解除数量が不正な場合
+            if (releaseResult == StockReleaseResult.InvalidQuantity)
+            {
+                return Conflict(new
+                {
+                    code = "INVALID_QUANTITY",
+                    message = "解除数量は1以上を指定してください。"
+                });
+            }
+
+
+            // 引当済み数量を超えて解除しようとした場合
+            if (releaseResult == StockReleaseResult.InsufficientReservation)
             {
                 return Conflict(new
                 {
@@ -294,6 +359,7 @@ namespace AideaInventoryMng.Controllers
                     message = "解除数量が現在の引当数量を超えています。"
                 });
             }
+
 
             // ⑨ 引当数量を減算
             stock.ReservedQuantity -= request.Quantity;

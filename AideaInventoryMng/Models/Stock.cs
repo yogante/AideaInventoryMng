@@ -1,4 +1,5 @@
 ﻿using System.ComponentModel.DataAnnotations;
+using System.ComponentModel.DataAnnotations.Schema;
 
 namespace AideaInventoryMng.Models
 {
@@ -20,6 +21,10 @@ namespace AideaInventoryMng.Models
         //引当数量
         [Range(0, int.MaxValue)]
         public int ReservedQuantity { get; set; }
+
+        // 引当可能数量
+        [NotMapped]
+        public int AvailableQuantity => Quantity - ReservedQuantity;
 
         // 楽観的同時実行制御
         public int Version { get; set; } = 1;
