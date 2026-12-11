@@ -2,6 +2,7 @@
 using AideaInventoryMng.DTO.Issues;
 using AideaInventoryMng.DTO.Stocks;
 using AideaInventoryMng.Models;
+using AideaInventoryMng.Services;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
@@ -12,10 +13,13 @@ namespace AideaInventoryMng.Controllers
     public class IssuesController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
-
-        public IssuesController(ApplicationDbContext context)
+        private readonly StockIssueValidator _stockIssueValidator;
+        public IssuesController(
+            ApplicationDbContext context,
+            StockIssueValidator stockIssueValidator)
         {
             _context = context;
+            _stockIssueValidator = stockIssueValidator;
         }
 
         [HttpPost]
@@ -117,10 +121,43 @@ namespace AideaInventoryMng.Controllers
             }
 
             // ⑧ 引当可能数量を計算
-            var availableQuantity = stock.Quantity - stock.ReservedQuantity;
+            // var availableQuantity = stock.Quantity - stock.ReservedQuantity;
 
-            // 在庫の整合性確認
-            if (availableQuantity < 0)
+            //// 在庫の整合性確認
+            //if (availableQuantity < 0)
+            //{
+            //    return Conflict(new
+            //    {
+            //        code = "INVALID_STATE",
+            //        message = "在庫数量が引当数量を下回っています。"
+            //    });
+            //}
+
+            //// ⑨ 出庫可能数量を確認
+            //if (request.Quantity > availableQuantity)
+            //{
+            //    return Conflict(new
+            //    {
+            //        code = "INSUFFICIENT_STOCK",
+            //        message = "引当可能数量を超えているため、出庫できません。"
+            //    });
+            //}
+
+            var issueResult = _stockIssueValidator.Validate(
+                stock, request.Quantity);
+
+            // 出庫数量が不正な場合
+            if (issueResult == StockIssueResult.InvalidQuantity)
+            {
+                return BadRequest(new
+                {
+                    code = "INVALID_QUANTITY",
+                    message = "出庫数量は1以上を指定してください。"
+                });
+            }
+
+            // 在庫データに不整合がある場合
+            if (issueResult == StockIssueResult.InvalidState)
             {
                 return Conflict(new
                 {
@@ -129,8 +166,8 @@ namespace AideaInventoryMng.Controllers
                 });
             }
 
-            // ⑨ 出庫可能数量を確認
-            if (request.Quantity > availableQuantity)
+            // 引当可能数量が不足している場合
+            if (issueResult == StockIssueResult.InsufficientStock)
             {
                 return Conflict(new
                 {
@@ -138,6 +175,8 @@ namespace AideaInventoryMng.Controllers
                     message = "引当可能数量を超えているため、出庫できません。"
                 });
             }
+
+
 
             // 現在時刻
             var now = DateTime.UtcNow;

@@ -3,6 +3,7 @@ using AideaInventoryMng.Data;
 using AideaInventoryMng.DTO.Stocks;
 using AideaInventoryMng.DTO.Stocktakes;
 using AideaInventoryMng.Models;
+using AideaInventoryMng.Services;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
@@ -14,10 +15,14 @@ namespace AideaInventoryMng.Controllers
     public class StocktakesController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
+        private readonly StocktakeAdjustmentValidator _stocktakeAdjustmentValidator;
 
-        public StocktakesController(ApplicationDbContext context)
+        public StocktakesController(
+            ApplicationDbContext context,
+            StocktakeAdjustmentValidator stocktakeAdjustmentValidator)
         {
             _context = context;
+            _stocktakeAdjustmentValidator = stocktakeAdjustmentValidator;
         }
 
         [HttpPost]
@@ -487,11 +492,32 @@ namespace AideaInventoryMng.Controllers
                     }
 
                     var actualQuantity = line.ActualQuantity!.Value;
-                    var differenceQuantity =
-                        actualQuantity - line.BookQuantity;
+                   
+                    var adjustmentResult = _stocktakeAdjustmentValidator.Validate(
+                        stock,
+                        line.BookQuantity,
+                        actualQuantity);
 
-                    // 棚卸開始時の帳簿数量と現在の在庫数量を比較
-                    if (stock.Quantity != line.BookQuantity)
+                    // Validatorの判定結果をHTTPレスポンスに変換
+                    if (adjustmentResult == StocktakeAdjustmentResult.InvalidState)
+                    {
+                        return Conflict(new
+                        {
+                            code = "INVALID_STATE",
+                            message = "在庫データの整合性に問題があります。"
+                        });
+                    }
+
+                    if (adjustmentResult == StocktakeAdjustmentResult.InvalidQuantity)
+                    {
+                        return BadRequest(new
+                        {
+                            code = "INVALID_ACTUAL_QUANTITY",
+                            message = "棚卸数量が不正です。"
+                        });
+                    }
+
+                    if (adjustmentResult == StocktakeAdjustmentResult.StockQuantityConflict)
                     {
                         return Conflict(new
                         {
@@ -500,8 +526,7 @@ namespace AideaInventoryMng.Controllers
                         });
                     }
 
-                    // 実棚数量が引当数量を下回っていないか確認
-                    if (actualQuantity < stock.ReservedQuantity)
+                    if (adjustmentResult == StocktakeAdjustmentResult.ActualQuantityBelowReserved)
                     {
                         return Conflict(new
                         {
@@ -509,6 +534,31 @@ namespace AideaInventoryMng.Controllers
                             message = "実棚数量が引当数量を下回っています。"
                         });
                     }
+
+
+
+                    //// 棚卸開始時の帳簿数量と現在の在庫数量を比較
+                    //if (stock.Quantity != line.BookQuantity)
+                    //{
+                    //    return Conflict(new
+                    //    {
+                    //        code = "STOCK_QUANTITY_CONFLICT",
+                    //        message = "棚卸開始後に在庫数量が変更されています。"
+                    //    });
+                    //}
+
+                    //// 実棚数量が引当数量を下回っていないか確認
+                    //if (actualQuantity < stock.ReservedQuantity)
+                    //{
+                    //    return Conflict(new
+                    //    {
+                    //        code = "ACTUAL_QUANTITY_BELOW_RESERVED",
+                    //        message = "実棚数量が引当数量を下回っています。"
+                    //    });
+                    //}
+                    
+                    var differenceQuantity =
+                       actualQuantity - line.BookQuantity;
 
                     // 在庫数量を実棚数量に更新
                     stock.Quantity = actualQuantity;

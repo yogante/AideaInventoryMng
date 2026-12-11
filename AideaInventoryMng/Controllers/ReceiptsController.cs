@@ -4,6 +4,7 @@ using AideaInventoryMng.DTO.Receipts;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using AideaInventoryMng.DTO.Stocks;
+using AideaInventoryMng.Services;
 
 namespace AideaInventoryMng.Controllers
 {
@@ -12,10 +13,14 @@ namespace AideaInventoryMng.Controllers
     public class ReceiptsController : ControllerBase
     {
         private readonly ApplicationDbContext _context;
+        private readonly StockReceiptValidator _stockReceiptValidator;
+        
 
-        public ReceiptsController(ApplicationDbContext context)
+        public ReceiptsController(ApplicationDbContext context,
+            StockReceiptValidator stockReceiptValidator)
         {
             _context = context;
+            _stockReceiptValidator = stockReceiptValidator;
         }
 
         [HttpPost]
@@ -127,16 +132,38 @@ namespace AideaInventoryMng.Controllers
             }
             else
             {
-                // ⑨ 整数オーバーフローを防止
-                if (request.Quantity > int.MaxValue - stock.Quantity)
+                //// ⑨ 整数オーバーフローを防止
+                //if (request.Quantity > int.MaxValue - stock.Quantity)
+                //{
+                //    return Conflict(new
+                //    {
+                //        code = "INVALID_STATE",
+                //        message = "入庫後の在庫数量が上限を超えるため、入庫できません。"
+                //    });
+                //}
+
+                var stockReceiptResult = _stockReceiptValidator.Validate(
+                    stock,
+                    request.Quantity);
+               
+                if (stockReceiptResult == StockReceiptResult.InvalidQuantity)
+                {
+                    return BadRequest(new
+                    {
+                        code = "INVALID_QUANTITY",
+                        message = "入庫数量は1以上を指定してください。"
+                    });
+                }
+
+                if (stockReceiptResult == StockReceiptResult.InvalidState)
                 {
                     return Conflict(new
                     {
                         code = "INVALID_STATE",
-                        message = "入庫後の在庫数量が上限を超えるため、入庫できません。"
+                        message = "在庫データに不整合があるか、入庫後の在庫数量が上限を超えるため、入庫できません。"
                     });
                 }
-                
+
                 // 既存在庫に入庫数量を加算
                 stock.Quantity += request.Quantity;
 

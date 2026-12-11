@@ -16,6 +16,9 @@ namespace AideaInventoryMng
 
             builder.Services.AddScoped<StockReservationValidator>();
             builder.Services.AddScoped<StockReleaseValidator>();
+            builder.Services.AddScoped<StockReceiptValidator>();
+            builder.Services.AddScoped<StockIssueValidator>();
+            builder.Services.AddScoped<StocktakeAdjustmentValidator>();
 
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             // builder.Services.AddOpenApi();
