@@ -24,11 +24,53 @@ namespace AideaInventoryMng.Tests.Models
             Assert.Equal(1, stock.Version);
         }
 
+        [Fact]
+        public void Stock_CreatedAt_IsUtc()
+        {
+            //Arrange
+            var before = DateTime.UtcNow;
+
+            //Act
+            var stock = new Stock();
+
+            var after = DateTime.UtcNow;
+
+            // Assert
+            Assert.Equal(DateTimeKind.Utc, stock.CreatedAt.Kind);
+            Assert.InRange(stock.CreatedAt, before, after);
+        }
+
+        [Fact]
+        public void Stock_Created_VersionIsOne()
+        {
+            //Arrange
+            var stock = new Stock();
+
+            //Assert
+            Assert.Equal(1, stock.Version);
+        }
+
+
+        [Fact]
+        public void Stock_Created_CanBeUpdated()
+        {
+            //Arrange
+            var stock = new Stock();
+
+            //Act
+            stock.Version = 2;
+
+            //Assert
+            Assert.Equal(2, stock.Version);
+        }
+
         [Theory]
         [InlineData(0, true)]
         [InlineData(1, true)]
         [InlineData(100, true)]
         [InlineData(-1, false)]
+        [InlineData(int.MaxValue, true)]
+        [InlineData(int.MinValue, false)]
         public void Quantity_Validate_ReturnsExpectedResult(
             int quantity,
             bool expectedValid)
@@ -37,8 +79,6 @@ namespace AideaInventoryMng.Tests.Models
             {
                 Quantity = quantity
             };
-
-            var context = new ValidationContext(stock);
 
             var results = new List<ValidationResult>();
 
@@ -58,6 +98,8 @@ namespace AideaInventoryMng.Tests.Models
         [InlineData(1, true)]
         [InlineData(50, true)]
         [InlineData(-1, false)]
+        [InlineData(int.MaxValue, true)]
+        [InlineData(int.MinValue, false)]
         public void ReservedQuantity_Validate_ReturnsExpectedResult(
             int reservedQuantity,
             bool expectedValid)
@@ -70,7 +112,7 @@ namespace AideaInventoryMng.Tests.Models
 
             var context = new ValidationContext(stock)
             {
-                MemberName = nameof(stock.Quantity)
+                MemberName = nameof(stock.ReservedQuantity)
             };
 
             var results = new List<ValidationResult>();
@@ -115,5 +157,7 @@ namespace AideaInventoryMng.Tests.Models
 
 
         }
+
+        
     }
 }

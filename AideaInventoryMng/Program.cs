@@ -5,7 +5,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace AideaInventoryMng
 {
-    public class Program
+    public partial class Program
     {
         public static void Main(string[] args)
         {
@@ -50,6 +50,9 @@ namespace AideaInventoryMng
             app.MapControllers();
 
             app.Run();
+
         }
     }
+    // WebApplicationFactoryからテストできるようにする
+    public partial class Program { }
 }
