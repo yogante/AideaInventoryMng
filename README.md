@@ -278,4 +278,15 @@ CSSをBootstrap方式に改修
 - Stock商品　モデルの単体テスト（初期値、入力制約）
 - StockControllerのサービスReserve,Release のテスト（サービスのエラー確認：在庫状態の検出、引当解除数量）
 - 上記のテスト実行のためのValidatorを作成し、既存APIに組込む
+
+12/11(金)
+- xUnitテスト18件作成
+- ReceiptsController, IsssuesController, StocktakesController にある制御部分をテスト対象とするValidatorを３つ作成
+- Stocktakes（棚卸）関係の、棚卸数量の制御、入力された数値の制御、バージョンの制御
+
+12/14（月）
+- テスト用のPostgresのデータベースを作成
+- PostgreSQL接続・マイグレーションテスト
+- 上記のDBを利用してCHECK制約、UNIQUE制約のテストチェック
+- Stockモデル・予約・解放の単体テスト
 以上
