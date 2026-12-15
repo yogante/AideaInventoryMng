@@ -1,7 +1,11 @@
 
 using AideaInventoryMng.Data;
+using AideaInventoryMng.Models;
 using AideaInventoryMng.Services;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 
 namespace AideaInventoryMng
 {
@@ -14,6 +18,7 @@ namespace AideaInventoryMng
             // Add services to the container. Controller登録
             builder.Services.AddControllers();
 
+            // 業務バリデーター
             builder.Services.AddScoped<StockReservationValidator>();
             builder.Services.AddScoped<StockReleaseValidator>();
             builder.Services.AddScoped<StockReceiptValidator>();
@@ -35,7 +40,69 @@ namespace AideaInventoryMng
 
             builder.Services.AddDbContext<ApplicationDbContext>(options =>
             options.UseNpgsql(connectionString));
- 
+
+            // ASP.NET Core Identity
+            builder.Services
+                .AddIdentity<ApplicationUser, IdentityRole>(options =>
+                {
+                    options.Password.RequiredLength = 8;
+                    options.Password.RequireDigit = true;
+                    options.Password.RequireUppercase = true;
+                    options.Password.RequireLowercase = true;
+                    options.Password.RequireNonAlphanumeric = true;
+
+                    options.Lockout.MaxFailedAccessAttempts = 5;
+                    options.Lockout.DefaultLockoutTimeSpan =
+                        TimeSpan.FromMinutes(15);
+
+                    options.User.RequireUniqueEmail = true;
+                })
+                .AddEntityFrameworkStores<ApplicationDbContext>()
+                .AddDefaultTokenProviders();
+
+            // JWT設定
+            var jwtKey = builder.Configuration["Jwt:Key"]
+                ?? throw new InvalidOperationException(
+                    "JWT署名キーが設定されていません。");
+
+            var issuer = builder.Configuration["Jwt:Issuer"]
+                ?? throw new InvalidOperationException(
+                    "JWT Issuerが設定されていません。");
+
+            var audience = builder.Configuration["Jwt:Audience"]
+                ?? throw new InvalidOperationException(
+                    "JWT Audienceが設定されていません。");
+
+            builder.Services
+                .AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme =
+                        JwtBearerDefaults.AuthenticationScheme;
+                    options.DefaultChallengeScheme =
+                        JwtBearerDefaults.AuthenticationScheme;
+                })
+                .AddJwtBearer(options =>
+                {
+                    options.TokenValidationParameters =
+                        new TokenValidationParameters
+                        {
+                            ValidateIssuer = true,
+                            ValidIssuer = issuer,
+
+                            ValidateAudience = true,
+                            ValidAudience = audience,
+
+                            ValidateIssuerSigningKey = true,
+                            IssuerSigningKey = new SymmetricSecurityKey(
+                                Convert.FromBase64String(jwtKey)),
+
+                            ValidateLifetime = true,
+                            ClockSkew = TimeSpan.FromMinutes(1)
+                        };
+                });
+
+            builder.Services.AddAuthorization();
+
             var app = builder.Build();
 
             // Configure the HTTP request pipeline.
@@ -48,8 +115,12 @@ namespace AideaInventoryMng
 
             app.UseHttpsRedirection();
 
-            app.UseAuthorization();
+            // 認証を先に実行
+            app.UseAuthentication();
 
+            // 認可を後に実行
+            app.UseAuthorization();
+            
             app.MapControllers();
 
             app.Run();
