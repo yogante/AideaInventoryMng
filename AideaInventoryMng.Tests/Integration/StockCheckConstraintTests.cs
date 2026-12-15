@@ -1,13 +1,19 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Net;
+using System.Net.Http.Json;
 using System.Runtime.Intrinsics.Arm;
 using System.Text;
+using System.Text.Json;
 using AideaInventoryMng.Data;
+using AideaInventoryMng.DTO.Reservations;
 using AideaInventoryMng.Models;
+using AideaInventoryMng.Tests.Helpers;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace AideaInventoryMng.Tests.Integration
@@ -111,7 +117,7 @@ namespace AideaInventoryMng.Tests.Integration
                 await db.Database.BeginTransactionAsync();
 
             // 正常な在庫データを準備
-            var stock = await CreateValidStockAsync(db);
+            var stock = await StockTestDataFactory.CreateValidStockAsync(db);
             stock.ReservedQuantity = -1;
 
             db.Stocks.Add(stock);
@@ -150,7 +156,7 @@ namespace AideaInventoryMng.Tests.Integration
                 await db.Database.BeginTransactionAsync();
 
             // 正常な在庫データを準備
-            var stock = await CreateValidStockAsync(db);
+            var stock = await StockTestDataFactory.CreateValidStockAsync(db);
             stock.ReservedQuantity = 11;
 
             db.Stocks.Add(stock);
@@ -191,7 +197,7 @@ namespace AideaInventoryMng.Tests.Integration
                 await db.Database.BeginTransactionAsync();
 
             // 倉庫・保管場所・商品を準備
-            var stock = await CreateValidStockAsync(db);
+            var stock = await StockTestDataFactory.CreateValidStockAsync(db);
 
             // Act
             // SQLでversion=0を明示してDB制約を検証
@@ -240,7 +246,7 @@ namespace AideaInventoryMng.Tests.Integration
                 await db.Database.BeginTransactionAsync();
             
             // 正常な在庫データを準備
-            var stock = await CreateValidStockAsync(db);
+            var stock = await StockTestDataFactory.CreateValidStockAsync(db);
 
             // 1回目：在庫を登録する
             db.Stocks.Add(stock);
@@ -300,7 +306,7 @@ namespace AideaInventoryMng.Tests.Integration
                 await db.Database.BeginTransactionAsync();
 
             // 正常な在庫データを準備
-            var stock = await CreateValidStockAsync(db);
+            var stock = await StockTestDataFactory.CreateValidStockAsync(db);
 
             db.Stocks.Add(stock);
             await db.SaveChangesAsync();
@@ -341,51 +347,6 @@ namespace AideaInventoryMng.Tests.Integration
             Assert.NotNull(exception);
 
         }
-
-
-        private async Task<Stock> CreateValidStockAsync(ApplicationDbContext db)
-        {
-            // 倉庫を作成
-            var warehouse = new Warehouse
-            {
-                Name = "テスト倉庫",
-                Code = "T" + Guid.NewGuid().ToString("N")[..19]
-            };
-
-            db.Warehouses.Add(warehouse);
-            await db.SaveChangesAsync();
-
-            // 保管場所と商品を作成
-            var location = new Location
-            {
-                WarehouseId = warehouse.Id,
-                LocationCode = "TEST-LOC",
-                LocationName = "テスト保管場所"
-            };
-
-            var product = new Product
-            {
-                ProductCode = $"TEST-{Guid.NewGuid():N}",
-                Name = "テスト商品",
-                Unit = "個",
-                Price = 100
-            };
-
-            db.Locations.Add(location);
-            db.Products.Add(product);
-            await db.SaveChangesAsync();
-
-            // 正常な在庫データを返す
-            return new Stock
-            {
-                ProductId = product.Id,
-                LocationId = location.Id,
-                Quantity = 10,
-                ReservedQuantity = 0,
-                Version = 1
-            };
-        }
-
 
     }
 
