@@ -1,11 +1,13 @@
 ﻿using AideaInventoryMng.Data;
+using AideaInventoryMng.DTO.Products;
 using AideaInventoryMng.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using AideaInventoryMng.DTO.Products;
 using Npgsql;
 namespace AideaInventoryMng.Controllers
 {
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
     public class ProductsController : ControllerBase

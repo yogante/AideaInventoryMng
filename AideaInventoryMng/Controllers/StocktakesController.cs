@@ -4,12 +4,14 @@ using AideaInventoryMng.DTO.Stocks;
 using AideaInventoryMng.DTO.Stocktakes;
 using AideaInventoryMng.Models;
 using AideaInventoryMng.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace AideaInventoryMng.Controllers
 {
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
     public class StocktakesController : ControllerBase

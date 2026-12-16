@@ -6,12 +6,13 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi;
 
 namespace AideaInventoryMng
 {
     public partial class Program
     {
-        public static void Main(string[] args)
+        public static async Task Main(string[] args)
         {
             var builder = WebApplication.CreateBuilder(args);
 
@@ -24,13 +25,41 @@ namespace AideaInventoryMng
             builder.Services.AddScoped<StockReceiptValidator>();
             builder.Services.AddScoped<StockIssueValidator>();
             builder.Services.AddScoped<StocktakeAdjustmentValidator>();
+            builder.Services.AddScoped<TokenService>();
+            // Identity
+            builder.Services.AddScoped<IdentityRoleSeeder>();
+            builder.Services.AddScoped<IdentityAdminSeeder>();
 
             // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
             // builder.Services.AddOpenApi();
 
             // Swaggerの設定
             builder.Services.AddEndpointsApiExplorer();
-            builder.Services.AddSwaggerGen();
+
+            // JWT Bearer認証の定義
+            builder.Services.AddSwaggerGen(options =>
+            {
+                options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+                {
+                    Name = "Authorization",
+                    Type = SecuritySchemeType.Http,
+                    Scheme = "Bearer",
+                    BearerFormat = "JWT",
+                    In = ParameterLocation.Header,
+                    Description = "JWTを入力してください。"
+
+                });
+
+                //JWT 認証をAPI全体に適用
+                options.AddSecurityRequirement(document =>
+                    new OpenApiSecurityRequirement
+                    {
+                        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+                    });
+
+
+            });
+                
 
             //PostgreSQL接続設定
             var connectionString =
@@ -104,6 +133,20 @@ namespace AideaInventoryMng
             builder.Services.AddAuthorization();
 
             var app = builder.Build();
+
+            // Identityロールの初期登録
+            using (var scope = app.Services.CreateScope())
+            {
+                var seeder = scope.ServiceProvider
+                    .GetRequiredService<IdentityRoleSeeder>();
+
+                await seeder.SeedAsync();
+
+                var adminSeeder = scope.ServiceProvider
+                    .GetRequiredService<IdentityAdminSeeder>();
+
+                await adminSeeder.SeedAsync();
+            }
 
             // Configure the HTTP request pipeline.
             if (app.Environment.IsDevelopment())

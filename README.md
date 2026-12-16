@@ -290,3 +290,14 @@ CSSをBootstrap方式に改修
 - 上記のDBを利用してCHECK制約、UNIQUE制約のテストチェック
 - Stockモデル・予約・解放の単体テスト
 以上
+
+12/15（月）
+- 在庫⇔棚卸の引き当て数の関係、バージョン違い、のエラーテスト（引当可能数と在庫総数）
+- ログイン画面の追加を進める（画面作成、Model作成、接続内容変更JSON）
+
+12/16(火)
+- 認証・認可のIdentity,JWTログイン、API認証、管理者/ユーザー権限住み分けを導入
+-関連するModelを1件、DTOを２件、AuthController、UsersController を作成
+- UsersControllerにて新規ユーザー作成、ユーザー一覧取得、Role更新変更、を作成
+- AuthController ではWTトークン生成し、Identity,password照合してLoginできるようする
+

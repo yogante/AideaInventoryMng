@@ -8,6 +8,7 @@ using Microsoft.Extensions.Configuration;
 
 namespace AideaInventoryMng.Tests.Integration
 {
+    [Collection("PostgreSQL")]
     public class PostgreSqlMigrationTests
     {
         [Fact]
@@ -40,6 +41,10 @@ namespace AideaInventoryMng.Tests.Integration
 
             Assert.Contains(
                 "20261106083933_InitialCreate",
+                appliedMigrations);
+
+            Assert.Contains(
+                "20261216014216_AddIdentityTables",
                 appliedMigrations);
 
         }

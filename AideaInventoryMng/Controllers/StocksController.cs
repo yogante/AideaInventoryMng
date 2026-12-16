@@ -1,12 +1,14 @@
 ﻿using AideaInventoryMng.Data;
 using AideaInventoryMng.DTO.Reservations;
 using AideaInventoryMng.DTO.Stocks;
+using AideaInventoryMng.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using AideaInventoryMng.Services;
 
 namespace AideaInventoryMng.Controllers
 {
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
     public class StocksController : ControllerBase

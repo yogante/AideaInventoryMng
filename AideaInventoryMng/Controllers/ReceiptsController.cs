@@ -1,13 +1,15 @@
-﻿using AideaInventoryMng.Models;
-using AideaInventoryMng.Data;
+﻿using AideaInventoryMng.Data;
 using AideaInventoryMng.DTO.Receipts;
+using AideaInventoryMng.DTO.Stocks;
+using AideaInventoryMng.Models;
+using AideaInventoryMng.Services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using AideaInventoryMng.DTO.Stocks;
-using AideaInventoryMng.Services;
 
 namespace AideaInventoryMng.Controllers
 {
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
     public class ReceiptsController : ControllerBase

@@ -2,11 +2,13 @@
 using AideaInventoryMng.DTO.Products;
 using AideaInventoryMng.DTO.Warehouses;
 using AideaInventoryMng.Models;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 
 namespace AideaInventoryMng.Controllers
 {
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
 
