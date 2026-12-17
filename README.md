@@ -301,3 +301,8 @@ CSSをBootstrap方式に改修
 - UsersControllerにて新規ユーザー作成、ユーザー一覧取得、Role更新変更、を作成
 - AuthController ではWTトークン生成し、Identity,password照合してLoginできるようする
 
+
+12/18(水)
+- UsersControllerで利用するCreate、UpdateRole、UpdateStatus の３サービスを作成する
+- 上記のサービスのテストをMoq（テスト上のみ仮データを作成）を用いてxUnit 16個作成
+- Authで各Controller に制限を付けたため、テスト実行方法の交通整理を行う
