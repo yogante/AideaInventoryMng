@@ -1,9 +1,12 @@
-﻿using System;
+﻿
+using System;
 using System.Collections.Generic;
-using System.Text;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Authentication;
 using Npgsql;
 
 namespace AideaInventoryMng.Tests.Controllers
@@ -33,7 +36,6 @@ namespace AideaInventoryMng.Tests.Controllers
                 throw new InvalidOperationException(
                     "APIテストではaidea_inventory_test_dbのみ使用できます。");
             }
-
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -45,8 +47,30 @@ namespace AideaInventoryMng.Tests.Controllers
                     new Dictionary<string, string?>
                     {
                         ["ConnectionStrings:DefaultConnection"] =
-                        _connectionString
+                            _connectionString
                     });
+            });
+
+            // テスト専用の認証設定
+            builder.ConfigureTestServices(services =>
+            {
+                services
+                    .AddAuthentication(options =>
+                    {
+                        options.DefaultAuthenticateScheme =
+                            TestAuthHandler.SchemeName;
+
+                        options.DefaultChallengeScheme =
+                            TestAuthHandler.SchemeName;
+
+                        options.DefaultForbidScheme =
+                            TestAuthHandler.SchemeName;
+                    })
+                    .AddScheme<
+                        AuthenticationSchemeOptions,
+                        TestAuthHandler>(
+                        TestAuthHandler.SchemeName,
+                        options => { });
             });
         }
     }

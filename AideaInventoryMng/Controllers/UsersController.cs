@@ -1,10 +1,13 @@
-﻿using AideaInventoryMng.Data;
+﻿using System.Runtime.ConstrainedExecution;
+using AideaInventoryMng.Data;
 using AideaInventoryMng.DTO.Users;
 using AideaInventoryMng.Models;
+using AideaInventoryMng.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using static System.Runtime.InteropServices.JavaScript.JSType;
 
 namespace AideaInventoryMng.Controllers
 {
@@ -15,16 +18,16 @@ namespace AideaInventoryMng.Controllers
     public class UsersController : ControllerBase
     {
         private readonly UserManager<ApplicationUser> _userManager;
-        private readonly RoleManager<IdentityRole> _roleManager;
-
+        
+        private readonly UserManagementService _userManagementService;
 
         public UsersController(
             UserManager<ApplicationUser> userManager,
-            RoleManager<IdentityRole> roleManager
+            UserManagementService userManagementService
             )
         {
             _userManager = userManager;
-            _roleManager = roleManager;
+            _userManagementService = userManagementService;
         }
 
 
@@ -49,73 +52,27 @@ namespace AideaInventoryMng.Controllers
         public async Task<IActionResult> CreateUser(
             [FromBody] CreateUserRequest request)
         {
-            if (request.Role != "Admin" &&
-                request.Role != "User")
+            var result = await _userManagementService.CreateUserAsync(request);
+
+            if (!result.Succeeded)
             {
-                return BadRequest(new
+                return result.ErrorCode switch
                 {
-                    message = "ロールはAdminまたはUserを指定してください。"
-                });
+                    "DuplicateEmail" =>
+                        Conflict(new { message = result.Message }),
+
+                    "InvalidRole" or "RoleNotFound" =>
+                        BadRequest(new { message = result.Message }),
+
+                    _ => BadRequest(new
+                    {
+                        message = result.Message,
+                        errors = result.Errors
+                    })
+                };
             }
 
-            var existingUser = await _userManager.FindByEmailAsync(
-                request.Email);
-
-            if (existingUser != null) 
-            {
-                return Conflict(new
-                {
-                    message = "このメールアドレスは既に登録されています。"
-                });
-            }
-
-            // ロール存在のチェック
-            if (!await _roleManager.RoleExistsAsync(request.Role))
-            {
-                return BadRequest(new
-                {
-                    message = "指定されたロールが存在しません。"
-                });
-            }
-
-            var user = new ApplicationUser
-            {
-                UserName = request.Email,
-                Email = request.Email,
-                FullName = request.FullName,
-                IsActive = true,
-                EmailConfirmed = true
-            };
-
-            var createResult = await _userManager.CreateAsync(
-                user,
-                request.Password);
-
-            if (!createResult.Succeeded)
-            {
-                return BadRequest(new
-                {
-                    errors = createResult.Errors.Select(error =>
-                        error.Description)
-                });
-            }
-
-            // ロール割り当て
-            var roleResult = await _userManager.AddToRoleAsync(
-                user,
-                request.Role);
-
-            if (!roleResult.Succeeded)
-            {
-                // ロール割り当てに失敗した場合はユーザーを削除
-                await _userManager.DeleteAsync(user);
-
-                return BadRequest(new
-                {
-                    errors = roleResult.Errors.Select(error =>
-                        error.Description)
-                });
-            }
+            var user = result.Value!;
 
             return StatusCode(201, new
             {
@@ -135,96 +92,90 @@ namespace AideaInventoryMng.Controllers
             string id,
             [FromBody] UpdateUserRoleRequest request)
         {
-            // ロールの入力チェック
-            if (request.Role != "Admin" &&
-                request.Role != "User")
+            var result = await _userManagementService.UpdateUserRoleAsync(
+                id,
+                request.Role);
+
+            if (!result.Succeeded)
             {
-                return BadRequest(new
+                return result.ErrorCode switch
                 {
-                    message = "ロールはAdminまたはUserを指定してください。"
-                });
-            }
+                    "NotFound" =>
+                        NotFound(new { message = result.Message }),
 
-            // 対象ユーザーの取得
-            var user = await _userManager.FindByIdAsync(id);
+                    "LastAdmin" =>
+                        Conflict(new { message = result.Message }),
 
-            if (user == null)
-            {
-                return NotFound(new
-                {
-                    message = "対象ユーザーが見つかりません。"
-                });
-            }
+                    "InvalidRole" or "AlreadyAssigned" =>
+                        BadRequest(new { message = result.Message }),
 
-            // 現在のロールを取得
-            var currentRoles = await _userManager.GetRolesAsync(user);
-
-            // 既に指定されたロールの場合
-            if (currentRoles.Contains(request.Role))
-            {
-                return BadRequest(new
-                {
-                    message = "既に指定されたロールが設定されています。"
-                });
-
-            }
-
-            // 最後のAdminをUserに変更することを防止
-            if (currentRoles.Contains("Admin") &&
-                request.Role == "User")
-            {
-                var admins = await _userManager.GetUsersInRoleAsync("Admin"); ;
-
-                if (admins.Count <= 1)
-                {
-                    return Conflict(new
+                    _ => BadRequest(new
                     {
-                        message = "最後のAdminユーザーはUserに変更できません。"
-                    });
-                }
+                        message = result.Message,
+                        errors = result.Errors
+                    })
+                };
+
             }
 
-            // 現在のロールを削除
-            var removeResult = await _userManager.RemoveFromRolesAsync(
-                user, currentRoles);
-
-            if (!removeResult.Succeeded)
+            var updateInfo = result.Value!;
+            var user = updateInfo.User;
+            
+            return Ok(new
             {
-                return BadRequest(new
-                {
-                    errors = removeResult.Errors.Select(error =>
-                        error.Description)
-                });
-            }
+                user.Id,
+                user.Email,
+                user.FullName,
+                PreviousRoles = updateInfo.PreviousRoles,
+                NewRole = updateInfo.NewRole
+            });
 
-            // 新しいロールを割り当て
-            var addResult = await _userManager.AddToRoleAsync(
-                user, request.Role);
+        }
 
-            if (!addResult.Succeeded)
+        [HttpPut("{id}/status")]
+        public async Task<IActionResult> UpdateUserStatus(
+            string id,
+            [FromBody] UpdateUserStatusRequest request)
+        {
+
+            var currentUserId = _userManager.GetUserId(User);
+
+            var result = await _userManagementService.UpdateUserStatusAsync(
+                id, 
+                request.IsActive,
+                currentUserId);
+
+            if (!result.Succeeded)
             {
-                // 新しいロールの割り当てに失敗した場合は元に戻す
-                if (currentRoles.Any())
+                return result.ErrorCode switch
                 {
-                    await _userManager.AddToRolesAsync(user, currentRoles);
-                }
+                    "NotFound" =>
+                        NotFound(new { message = result.Message }),
 
-                return BadRequest(new
-                {
-                    errors = addResult.Errors.Select(error =>
-                        error.Description)
-                });
+                    "LastAdmin" =>
+                        Conflict(new { message = result.Message }),
+
+                    "AlreadyAssigned" or "SelfDeactivation" =>
+                        BadRequest(new { message = result.Message }),
+
+                    _ => BadRequest(new
+                    {
+                        message = result.Message,
+                        errors = result.Errors
+                    })
+                };
             }
+            
+            // ステータス変更後のユーザー情報
+            var user = result.Value!;
 
             return Ok(new
             {
                 user.Id,
                 user.Email,
                 user.FullName,
-                PreviousRoles = currentRoles,
-                NewRole = request.Role
+                user.IsActive
             });
-
         }
 
     }

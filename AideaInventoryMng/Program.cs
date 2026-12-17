@@ -26,6 +26,8 @@ namespace AideaInventoryMng
             builder.Services.AddScoped<StockIssueValidator>();
             builder.Services.AddScoped<StocktakeAdjustmentValidator>();
             builder.Services.AddScoped<TokenService>();
+            builder.Services.AddScoped<UserManagementService>();
+            
             // Identity
             builder.Services.AddScoped<IdentityRoleSeeder>();
             builder.Services.AddScoped<IdentityAdminSeeder>();
