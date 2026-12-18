@@ -1,19 +1,10 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Net;
-using System.Net.Http.Json;
-using System.Runtime.Intrinsics.Arm;
-using System.Text;
-using System.Text.Json;
 using AideaInventoryMng.Data;
-using AideaInventoryMng.DTO.Reservations;
 using AideaInventoryMng.Models;
 using AideaInventoryMng.Tests.Helpers;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
 
 namespace AideaInventoryMng.Tests.Integration
@@ -24,13 +15,7 @@ namespace AideaInventoryMng.Tests.Integration
         public async Task Stock_NegativeQuantity_IsRejectedByDb()
         {
             //Arrange
-            var configuration = new ConfigurationBuilder()
-                .AddUserSecrets<StockCheckConstraintTests>()
-                .Build();
-
-            var connectionString =
-                configuration.GetConnectionString("DefaultConnection");
-
+            var connectionString = GetTestConnectionString();
             Assert.False(string.IsNullOrWhiteSpace(connectionString));
 
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -59,7 +44,7 @@ namespace AideaInventoryMng.Tests.Integration
                 LocationName = "テスト保管場所"
             };
 
-               var product = new Product
+            var product = new Product
             {
                 ProductCode = $"TEST-{Guid.NewGuid():N}",
                 Name = "テスト商品",
@@ -99,15 +84,7 @@ namespace AideaInventoryMng.Tests.Integration
         [Fact]
         public async Task Stock_NegativeReservedQuantity_IsRejectedByDb()
         {
-            var configuration = new ConfigurationBuilder()
-                .AddUserSecrets<StockCheckConstraintTests>()
-                .Build();
-
-            var connectionString =
-                configuration.GetConnectionString("DefaultConnection");
-
-            Assert.False(string.IsNullOrWhiteSpace(connectionString));
-
+            var connectionString = GetTestConnectionString();
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseNpgsql(connectionString)
                 .Options;
@@ -138,15 +115,7 @@ namespace AideaInventoryMng.Tests.Integration
         [Fact]
         public async Task Stock_ReservedQuantityGreaterThanQuantity_IsRejectedByDb()
         {
-            var configuration = new ConfigurationBuilder()
-                .AddUserSecrets<StockCheckConstraintTests>()
-                .Build();
-
-            var connectionString =
-                configuration.GetConnectionString("DefaultConnection");
-
-            Assert.False(string.IsNullOrWhiteSpace(connectionString));
-
+            var connectionString = GetTestConnectionString();
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseNpgsql(connectionString)
                 .Options;
@@ -179,15 +148,7 @@ namespace AideaInventoryMng.Tests.Integration
         public async Task Stock_InvalidVersion_IsRejectedByDb()
         {
             // Arrange
-            var configuration = new ConfigurationBuilder()
-                .AddUserSecrets<StockCheckConstraintTests>()
-                .Build();
-
-            var connectionString =
-                configuration.GetConnectionString("DefaultConnection");
-
-            Assert.False(string.IsNullOrWhiteSpace(connectionString));
-
+            var connectionString = GetTestConnectionString();
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseNpgsql(connectionString)
                 .Options;
@@ -227,14 +188,7 @@ namespace AideaInventoryMng.Tests.Integration
         public async Task Stock_DuplicateProductAndLocation_IsRejectedByDb()
         {
             // Arrange
-            var configuration = new ConfigurationBuilder()
-                .AddUserSecrets<StockCheckConstraintTests>()
-                .Build();
-
-            var connectionString =
-                configuration.GetConnectionString("DefaultConnection");
-
-            Assert.False(string.IsNullOrWhiteSpace(connectionString));
+            var connectionString = GetTestConnectionString();
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                .UseNpgsql(connectionString)
                .Options;
@@ -286,15 +240,7 @@ namespace AideaInventoryMng.Tests.Integration
         public async Task Stock_ConcurrentUpdateWithOldVersion_ThrowsConcurrencyException()
         {
             // Arrange
-            var configuration = new ConfigurationBuilder()
-                .AddUserSecrets<StockCheckConstraintTests>()
-                .Build();
-
-            var connectionString =
-                configuration.GetConnectionString("DefaultConnection");
-
-            Assert.False(string.IsNullOrWhiteSpace(connectionString));
-
+            var connectionString = GetTestConnectionString();
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseNpgsql(connectionString)
                 .Options;
@@ -348,6 +294,32 @@ namespace AideaInventoryMng.Tests.Integration
 
         }
 
+        private static string GetTestConnectionString()
+        {
+            var configuration = new ConfigurationBuilder()
+                .AddUserSecrets<StockCheckConstraintTests>()
+                .Build();
+
+            var connectionString =
+                configuration.GetConnectionString("DefaultConnection");
+
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                throw new InvalidOperationException(
+                    "テストDBの接続文字列が設定されていません。");
+            }
+
+            var connectionInfo =
+                new NpgsqlConnectionStringBuilder(connectionString);
+
+            if (connectionInfo.Database != "aidea_inventory_test_db")
+            {
+                throw new InvalidOperationException(
+                    "テストではaidea_inventory_test_dbのみ使用できます。");
+            }
+
+            return connectionString;
+        }
     }
 
 

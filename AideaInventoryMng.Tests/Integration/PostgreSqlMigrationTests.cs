@@ -1,10 +1,8 @@
 ﻿using System;
-using System.Collections.Generic;
-using System.Text;
 using AideaInventoryMng.Data;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
+using Npgsql;
 
 namespace AideaInventoryMng.Tests.Integration
 {
@@ -22,7 +20,19 @@ namespace AideaInventoryMng.Tests.Integration
             var connectionString =
                 configuration.GetConnectionString("DefaultConnection");
 
-            Assert.False(string.IsNullOrWhiteSpace(connectionString));
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                throw new InvalidOperationException(
+                    "テストDBの接続文字列が設定されていません。");
+            }
+
+            // テストDB以外への接続を防止
+            var connectionInfo =
+                new NpgsqlConnectionStringBuilder(connectionString);
+
+            Assert.Equal(
+                "aidea_inventory_test_db",
+                connectionInfo.Database);
 
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseNpgsql(connectionString)

@@ -24,6 +24,10 @@ namespace AideaInventoryMng.Tests.Controllers
             var db = scope.ServiceProvider
                 .GetRequiredService<ApplicationDbContext>();
 
+            var databaseName = db.Database.GetDbConnection().Database;
+
+            Assert.Equal("aidea_inventory_test_db", databaseName);
+
             // テストDBへの接続を確認
             var canConnect = await db.Database.CanConnectAsync();
 

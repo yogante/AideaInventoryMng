@@ -7,6 +7,9 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.AspNetCore.Authentication;
+using AideaInventoryMng.Data;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Npgsql;
 
 namespace AideaInventoryMng.Tests.Controllers
@@ -51,21 +54,29 @@ namespace AideaInventoryMng.Tests.Controllers
                     });
             });
 
-            // テスト専用の認証設定
+            // テスト専用のサービス設定
             builder.ConfigureTestServices(services =>
             {
-                services
-                    .AddAuthentication(options =>
-                    {
-                        options.DefaultAuthenticateScheme =
-                            TestAuthHandler.SchemeName;
+                // API側で登録されたDbContextを解除
+                services.RemoveAll<ApplicationDbContext>();
+                services.RemoveAll<DbContextOptions<ApplicationDbContext>>();
 
-                        options.DefaultChallengeScheme =
-                            TestAuthHandler.SchemeName;
+                // テストDBを明示的に登録
+                services.AddDbContext<ApplicationDbContext>(options =>
+                    options.UseNpgsql(_connectionString));
 
-                        options.DefaultForbidScheme =
-                            TestAuthHandler.SchemeName;
-                    })
+                // テスト専用の認証設定
+                services.AddAuthentication(options =>
+                {
+                    options.DefaultAuthenticateScheme =
+                        TestAuthHandler.SchemeName;
+
+                    options.DefaultChallengeScheme =
+                        TestAuthHandler.SchemeName;
+
+                    options.DefaultForbidScheme =
+                        TestAuthHandler.SchemeName;
+                })
                     .AddScheme<
                         AuthenticationSchemeOptions,
                         TestAuthHandler>(

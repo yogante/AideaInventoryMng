@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Npgsql;
 
 
 namespace AideaInventoryMng.Tests.Integration
@@ -14,14 +15,29 @@ namespace AideaInventoryMng.Tests.Integration
         [Fact]
         public async Task SeedAsync_CreatesAdminAndUserRoles_WithoutDuplicates()
         {
+            // テストプロジェクトのUser Secretsから接続情報を取得
             var configuration = new ConfigurationBuilder()
-                .AddUserSecrets<PostgreSqlConnectionTests>()
+                .AddUserSecrets<IdentityRoleSeederTests>()
                 .Build();
-            
-            var connectionString = 
+
+            var connectionString =
                 configuration.GetConnectionString("DefaultConnection");
 
-            Assert.False(string.IsNullOrWhiteSpace(connectionString));
+            if (string.IsNullOrWhiteSpace(connectionString))
+            {
+                throw new InvalidOperationException(
+                    "テストDBの接続文字列が設定されていません。");
+            }
+
+            // DB接続前に接続先を検証
+            var connectionInfo =
+                new NpgsqlConnectionStringBuilder(connectionString);
+
+            if (connectionInfo.Database != "aidea_inventory_test_db")
+            {
+                throw new InvalidOperationException(
+                    "テストではaidea_inventory_test_dbのみ使用できます。");
+            }
 
             var services = new ServiceCollection();
 
@@ -43,12 +59,6 @@ namespace AideaInventoryMng.Tests.Integration
 
             var db = scope.ServiceProvider
                 .GetRequiredService<ApplicationDbContext>();
-
-
-            // テストDB以外への接続を防止
-            Assert.Equal(
-                "aidea_inventory_test_db",
-                db.Database.GetDbConnection().Database);
 
             // テストDBにマイグレーションを適用
             await db.Database.MigrateAsync();
