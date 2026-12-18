@@ -1,4 +1,6 @@
 ﻿@page "/stocktakes/{Id:long}"
+@attribute [Authorize]
+
 @using AideaInventoryMng.Web.Models.DTO.Stocktakes
 @using AideaInventoryMng.Web.Models.DTO.Warehouses
 @using AideaInventoryMng.Web.Services

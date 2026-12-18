@@ -1,5 +1,7 @@
 using AideaInventoryMng.Web.Components;
 using AideaInventoryMng.Web.Services;
+using Microsoft.AspNetCore.Components.Authorization;
+using AideaInventoryMng.Web.Authentication;
 
 namespace AideaInventoryMng.Web
 {
@@ -9,10 +11,30 @@ namespace AideaInventoryMng.Web
         {
             var builder = WebApplication.CreateBuilder(args);
 
+            // 認証・認可サービス
+            builder.Services.AddAuthentication(
+                Microsoft.AspNetCore.Authentication.Cookies
+                    .CookieAuthenticationDefaults.AuthenticationScheme)
+                .AddCookie(options =>
+                {
+                    options.LoginPath = "/login";
+                    options.AccessDeniedPath = "/login";
+                });
+
+            builder.Services.AddAuthorizationCore();
+            builder.Services.AddCascadingAuthenticationState();
+
+            // 認証状態管理
+            builder.Services.AddScoped<CustomAuthenticationStateProvider>();
+
+            builder.Services.AddScoped<AuthenticationStateProvider>(sp =>
+            sp.GetRequiredService<CustomAuthenticationStateProvider>());
+
+            builder.Services.AddScoped<AuthService>();
+
             // Add services to the container.
             builder.Services.AddRazorComponents()
-                .AddInteractiveServerComponents();
-
+                .AddInteractiveServerComponents();           
             // Web APIとのHTTP通信設定
             builder.Services.AddScoped(sp => new HttpClient
             {
@@ -25,6 +47,10 @@ namespace AideaInventoryMng.Web
             builder.Services.AddScoped<DashboardService>();
 
             var app = builder.Build();
+
+            app.UseAuthentication();
+
+            app.UseAuthorization();
 
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())

@@ -1,96 +1,140 @@
-﻿
-<div class="bg-dark text-white min-vh-100">
+﻿@using Microsoft.AspNetCore.Components.Authorization
+@inject AideaInventoryMng.Web.Services.AuthService AuthService
+@inject NavigationManager Navigation
+<AuthorizeView>
+    <Authorized Context="authState">
 
-    <!-- システム名 -->
-    <div class="navbar navbar-dark px-3 py-3">
-        <div class="container-fluid flex-column align-items-start">
-            <a class="navbar-brand fw-bold mb-1" href="">
-                AideaInventoryMng
-            </a>
-            <span class="text-white-50 small">
-                在庫管理システム
-            </span>
+        <div class="bg-dark text-white min-vh-100">
+
+            <!-- システム名 -->
+            <div class="navbar navbar-dark px-3 py-3">
+                <div class="container-fluid flex-column align-items-start">
+                    <a class="navbar-brand fw-bold mb-1" href="">
+                        AideaInventoryMng
+                    </a>
+                    <span class="text-white-50 small">
+                        在庫管理システム
+                    </span>
+                </div>
+            </div>
+
+            <div class="px-3 py-2 border-bottom border-secondary">
+                <div class="small text-white-50">ログインユーザー</div>
+                <div>@authState.User.Identity?.Name</div>
+                <button class="btn btn-outline-light btn-sm mt-2"
+                        @onclick="Logout">
+                    ログアウト
+                </button>
+            </div>
+
+            <!-- メニュー -->
+            <div class="nav-scrollable p-2">
+                <nav class="nav flex-column">
+
+                    <div class="nav-item">
+                        <NavLink class="nav-link text-white" href=""
+                                 Match="NavLinkMatch.All">
+                            ダッシュボード
+                        </NavLink>
+                    </div>
+
+                    <div class="text-white-50 small fw-bold px-3 mt-4 mb-2">
+                        マスタ管理
+                    </div>
+
+                    <div class="nav-item">
+                        <NavLink class="nav-link text-white" href="products">
+                            商品管理
+                        </NavLink>
+                    </div>
+
+                    <div class="nav-item">
+                        <NavLink class="nav-link text-white" href="warehouses">
+                            倉庫管理
+                        </NavLink>
+                    </div>
+
+                    <div class="nav-item">
+                        <NavLink class="nav-link text-white" href="locations">
+                            ロケーション管理
+                        </NavLink>
+                    </div>
+
+                    <div class="text-white-50 small fw-bold px-3 mt-4 mb-2">
+                        在庫業務
+                    </div>
+
+                    <div class="nav-item">
+                        <NavLink class="nav-link text-white" href="stocks">
+                            在庫一覧
+                        </NavLink>
+                    </div>
+
+                    <div class="nav-item">
+                        <NavLink class="nav-link text-white" href="receipts">
+                            入庫管理
+                        </NavLink>
+                    </div>
+
+                    <div class="nav-item">
+                        <NavLink class="nav-link text-white" href="issues">
+                            出庫管理
+                        </NavLink>
+                    </div>
+
+                    <div class="nav-item">
+                        <NavLink class="nav-link text-white" href="reservations">
+                            在庫引当
+                        </NavLink>
+                    </div>
+
+                    <div class="text-white-50 small fw-bold px-3 mt-4 mb-2">
+                        管理業務
+                    </div>
+                   
+                    <div class="nav-item">
+                        <NavLink class="nav-link text-white" href="stocktakes">
+                            棚卸管理
+                        </NavLink>
+                    </div>
+
+                    <div class="nav-item">
+                        <NavLink class="nav-link text-white" href="stock-movements">
+                            在庫変動管理
+                        </NavLink>
+                    </div>
+
+                    <AuthorizeView Roles="Admin">
+                        <Authorized>
+                            <div class="nav-item">
+                                <NavLink class="nav-link text-white"
+                                         href="user-management">
+                                    ユーザー管理
+                                </NavLink>
+                            </div>
+                        </Authorized>
+                    </AuthorizeView>
+                </nav>
+            </div>
+
         </div>
-    </div>
 
-    <!-- メニュー -->
-    <div class="nav-scrollable p-2">
-        <nav class="nav flex-column">
 
-            <div class="nav-item">
-                <NavLink class="nav-link text-white" href=""
-                         Match="NavLinkMatch.All">
-                    ダッシュボード
-                </NavLink>
-            </div>
 
-            <div class="text-white-50 small fw-bold px-3 mt-4 mb-2">
-                マスタ管理
-            </div>
 
-            <div class="nav-item">
-                <NavLink class="nav-link text-white" href="products">
-                    商品管理
-                </NavLink>
-            </div>
+    </Authorized>
 
-            <div class="nav-item">
-                <NavLink class="nav-link text-white" href="warehouses">
-                    倉庫管理
-                </NavLink>
-            </div>
+</AuthorizeView>
 
-            <div class="nav-item">
-                <NavLink class="nav-link text-white" href="locations">
-                    ロケーション管理
-                </NavLink>
-            </div>
 
-            <div class="text-white-50 small fw-bold px-3 mt-4 mb-2">
-                在庫業務
-            </div>
 
-            <div class="nav-item">
-                <NavLink class="nav-link text-white" href="stocks">
-                    在庫一覧
-                </NavLink>
-            </div>
 
-            <div class="nav-item">
-                <NavLink class="nav-link text-white" href="receipts">
-                    入庫管理
-                </NavLink>
-            </div>
 
-            <div class="nav-item">
-                <NavLink class="nav-link text-white" href="issues">
-                    出庫管理
-                </NavLink>
-            </div>
 
-            <div class="nav-item">
-                <NavLink class="nav-link text-white" href="reservations">
-                    在庫引当
-                </NavLink>
-            </div>
-
-            <div class="text-white-50 small fw-bold px-3 mt-4 mb-2">
-                管理業務
-            </div>
-
-            <div class="nav-item">
-                <NavLink class="nav-link text-white" href="stocktakes">
-                    棚卸管理
-                </NavLink>
-            </div>
-
-            <div class="nav-item">
-                <NavLink class="nav-link text-white" href="stock-movements">
-                    在庫変動管理
-                </NavLink>
-            </div>
-
-        </nav>
-    </div>
-
-</div>
+@code {
+    private void Logout()
+    {
+        AuthService.Logout();
+        Navigation.NavigateTo("/login");
+    }
+}

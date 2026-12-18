@@ -1,4 +1,9 @@
-﻿<h3>UserManagement</h3>
+﻿@page "/user-management"
+@attribute [Authorize(Roles = "Admin")]
+
+
+<PageTitle></PageTitle>
+
 
 @code {
 
