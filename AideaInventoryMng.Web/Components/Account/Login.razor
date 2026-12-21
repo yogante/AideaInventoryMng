@@ -2,8 +2,6 @@
 @attribute [Microsoft.AspNetCore.Authorization.AllowAnonymous]
 
 @using System.ComponentModel.DataAnnotations
-@inject AideaInventoryMng.Web.Services.AuthService AuthService
-@inject NavigationManager Navigation
 
 <PageTitle>ログイン</PageTitle>
 
@@ -12,85 +10,33 @@
 		<div class="card-body p-4">
 			<h3 class="text-center mb-4">在庫管理システム</h3>
 
-			<EditForm Model="@model" OnValidSubmit="HandleLogin">
-				<DataAnnotationsValidator />
+			<form method="post" action="/auth/login">
+				<AntiforgeryToken />
 
 				<div class="mb-3">
 					<label class="form-label">メールアドレス</label>
-					<InputText class="form-control"
-					@bind-Value="model.Email"/>
-					
-					<ValidationMessage For="@(() => model.Email)" />
+					<input type="email"
+						   name="Email"
+						   class="form-control"
+						   required />
 				</div>
 
 				<div class="mb-3">
 					<label class="form-label">パスワード</label>
-					<InputText type="password"
-						class="form-control"
-					@bind-Value="model.Password" />
-
-					<ValidationMessage For="@(()=>model.Password)"/>
+					<input type="password"
+						   name="Password"
+						   class="form-control"
+						   required />
 				</div>
 
-				@if (!string.IsNullOrEmpty(errorMessage))
-				{
-					<div class="alert alert-danger">
-						@errorMessage
-					</div>
-				}
-
 				<button type="submit"
-					class="btn btn-primary w-100"
-					disabled="@isLoading">
-					@(isLoading ? "ログイン中..." : "ログイン")
+						class="btn btn-primary w-100">
+					ログイン
 				</button>
-			</EditForm>
-
+			</form>
 		</div>
 	</div>
-
 </div>
 
-
-
 @code {
-
-	private LoginModel model = new();
-
-	private string? errorMessage;
-	private bool isLoading;
-
-	private async Task HandleLogin()
-	{
-		isLoading = true;
-		errorMessage = null;
-
-		try
-		{
-			errorMessage = await AuthService.LoginAsync(
-				model.Email,
-				model.Password);
-
-			if (errorMessage == null)
-			{
-				Navigation.NavigateTo("/");
-			}
-		}
-		finally
-		{
-			isLoading = false;
-		}
-	}
-
-
-	private class LoginModel
-	{
-		[Required(ErrorMessage = "メールアドレスを入力してください。")]
-		[EmailAddress(ErrorMessage = "メールアドレスの形式が正しくありません。")]
-		public string Email { get; set; } = string.Empty;
-
-		[Required(ErrorMessage = "パスワードを入力してください。")]
-		public string Password { get; set; } = string.Empty;
-	}
-
 }

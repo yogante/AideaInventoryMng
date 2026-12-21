@@ -136,6 +136,17 @@ namespace AideaInventoryMng
 
             var app = builder.Build();
 
+            // Docker環境など、設定で有効にした場合のみDBマイグレーションを実行
+            if (builder.Configuration.GetValue<bool>("Database:AutoMigrate"))
+            {
+                using var migrationScope = app.Services.CreateScope();
+
+                var dbContext = migrationScope.ServiceProvider
+                    .GetRequiredService<ApplicationDbContext>();
+
+                await dbContext.Database.MigrateAsync();
+            }
+
             // Identityロールの初期登録
             using (var scope = app.Services.CreateScope())
             {
@@ -158,7 +169,13 @@ namespace AideaInventoryMng
                 app.UseSwaggerUI();
             }
 
-            app.UseHttpsRedirection();
+            // app.UseHttpsRedirection();
+
+            // Docker環境では内部HTTP通信を使用する
+            if (!app.Environment.IsEnvironment("Docker"))
+            {
+                app.UseHttpsRedirection();
+            }
 
             // 認証を先に実行
             app.UseAuthentication();

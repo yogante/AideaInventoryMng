@@ -291,18 +291,33 @@ CSSをBootstrap方式に改修
 - Stockモデル・予約・解放の単体テスト
 以上
 
-12/15（月）
+12/15（火）
 - 在庫⇔棚卸の引き当て数の関係、バージョン違い、のエラーテスト（引当可能数と在庫総数）
 - ログイン画面の追加を進める（画面作成、Model作成、接続内容変更JSON）
 
-12/16(火)
+12/16(水)
 - 認証・認可のIdentity,JWTログイン、API認証、管理者/ユーザー権限住み分けを導入
 -関連するModelを1件、DTOを２件、AuthController、UsersController を作成
 - UsersControllerにて新規ユーザー作成、ユーザー一覧取得、Role更新変更、を作成
 - AuthController ではWTトークン生成し、Identity,password照合してLoginできるようする
 
 
-12/18(水)
+12/17(木)
 - UsersControllerで利用するCreate、UpdateRole、UpdateStatus の３サービスを作成する
 - 上記のサービスのテストをMoq（テスト上のみ仮データを作成）を用いてxUnit 16個作成
 - Authで各Controller に制限を付けたため、テスト実行方法の交通整理を行う
+
+12/18(金)
+- Login Authorization関係を整備、Logoutできるようする
+- Login 画面作成し、各ページAdminとUserで制御をかける
+- xUnit テストでテスト用DBではなく、本番DBを利用していたことがわかり、テスト接続の修正する
+- xUnit にてAuthorization関係をテスト １４件
+以上
+
+
+12/21(月)
+- Docker の詳細設計書の作成
+- Docker-compose.yml にてPostgreSQL 18、Web API、Blazor Web　の３つのコンテナを作成
+- 上記のymlの内容へ設定による現行内容の調整
+- yml内容でログイン画面表示を完了
+- ログインがなされない認証の問題がありエラー対応中

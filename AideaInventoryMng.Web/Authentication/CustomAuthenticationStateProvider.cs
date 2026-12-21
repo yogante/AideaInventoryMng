@@ -19,12 +19,15 @@ namespace AideaInventoryMng.Web.Authentication
         public void SetAuthenticated(
             string userName,
             string fullName, 
-            IEnumerable<string> roles)
+            IEnumerable<string> roles,
+            string accessToken)
         {
             var claims = new List<Claim>
             {
                 new Claim(ClaimTypes.Name, userName),
                 new Claim(ClaimTypes.GivenName, fullName),
+                new Claim("access_token", accessToken)
+
             };
 
             foreach (var role in roles)
@@ -34,7 +37,7 @@ namespace AideaInventoryMng.Web.Authentication
 
             var identity = new ClaimsIdentity(
                 claims,
-                authenticationType:"JWT");
+                authenticationType:"Cookie");
 
             _currentUser = new ClaimsPrincipal(identity);
 

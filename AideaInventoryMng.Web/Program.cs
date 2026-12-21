@@ -1,7 +1,10 @@
+
 using AideaInventoryMng.Web.Components;
 using AideaInventoryMng.Web.Services;
-using Microsoft.AspNetCore.Components.Authorization;
 using AideaInventoryMng.Web.Authentication;
+using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Components.Authorization;
+using Microsoft.AspNetCore.Components.Server;
 
 namespace AideaInventoryMng.Web
 {
@@ -13,33 +16,51 @@ namespace AideaInventoryMng.Web
 
             // 認証・認可サービス
             builder.Services.AddAuthentication(
-                Microsoft.AspNetCore.Authentication.Cookies
-                    .CookieAuthenticationDefaults.AuthenticationScheme)
+                CookieAuthenticationDefaults.AuthenticationScheme)
                 .AddCookie(options =>
                 {
                     options.LoginPath = "/login";
                     options.AccessDeniedPath = "/login";
+                    options.Cookie.Name = "AideaInventoryMng.Auth";
+                    options.Cookie.HttpOnly = true;
+                    options.Cookie.SameSite = SameSiteMode.Lax;
+                    options.Cookie.SecurePolicy =
+                        builder.Environment.IsEnvironment("Docker")
+                            ? CookieSecurePolicy.SameAsRequest
+                            : CookieSecurePolicy.Always;
+                    options.ExpireTimeSpan = TimeSpan.FromHours(8);
+                    options.SlidingExpiration = true;
                 });
 
-            builder.Services.AddAuthorizationCore();
+            builder.Services.AddAuthorization();
             builder.Services.AddCascadingAuthenticationState();
+            builder.Services.AddHttpContextAccessor();
 
-            // 認証状態管理
-            builder.Services.AddScoped<CustomAuthenticationStateProvider>();
+            // Cookie認証状態をBlazorに連携
+            builder.Services.AddScoped<AuthenticationStateProvider,
+                ServerAuthenticationStateProvider>();
 
-            builder.Services.AddScoped<AuthenticationStateProvider>(sp =>
-            sp.GetRequiredService<CustomAuthenticationStateProvider>());
+            builder.Services.AddScoped<JwtAuthorizationHandler>();
 
             builder.Services.AddScoped<AuthService>();
 
-            // Add services to the container.
+            // Razor Components
             builder.Services.AddRazorComponents()
-                .AddInteractiveServerComponents();           
+                .AddInteractiveServerComponents();
+
             // Web APIとのHTTP通信設定
-            builder.Services.AddScoped(sp => new HttpClient
+            var apiBaseUrl = builder.Configuration["WEB_API_BASE_URL"]
+                ?? "https://localhost:7139/";
+
+            builder.Services.AddHttpClient("ApiClient", client =>
             {
-                BaseAddress = new Uri("https://localhost:7139/")
-            });
+                client.BaseAddress = new Uri(apiBaseUrl);
+            })
+            .AddHttpMessageHandler<JwtAuthorizationHandler>();
+
+            builder.Services.AddScoped(sp =>
+                sp.GetRequiredService<IHttpClientFactory>()
+                    .CreateClient("ApiClient"));
 
             builder.Services.AddScoped<ReservationsService>();
             builder.Services.AddScoped<StocksService>();
@@ -49,19 +70,24 @@ namespace AideaInventoryMng.Web
             var app = builder.Build();
 
             app.UseAuthentication();
-
             app.UseAuthorization();
 
             // Configure the HTTP request pipeline.
             if (!app.Environment.IsDevelopment())
             {
                 app.UseExceptionHandler("/Error");
-                // The default HSTS value is 30 days. You may want to change this for production scenarios, see https://aka.ms/aspnetcore-hsts.
                 app.UseHsts();
             }
 
-            app.UseStatusCodePagesWithReExecute("/not-found", createScopeForStatusCodePages: true);
-            app.UseHttpsRedirection();
+            app.UseStatusCodePagesWithReExecute(
+                "/not-found",
+                createScopeForStatusCodePages: true);
+
+            // Docker環境では内部HTTP通信を使用する
+            if (!app.Environment.IsEnvironment("Docker"))
+            {
+                app.UseHttpsRedirection();
+            }
 
             app.UseAntiforgery();
 
