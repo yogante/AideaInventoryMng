@@ -35,17 +35,28 @@ namespace AideaInventoryMng.Controllers
         public async Task<IActionResult> GetUserList()
         {
             var users = await _userManager.Users
-                .Select(user => new
+                .OrderBy(user => user.CreatedAt)
+                .ToListAsync();
+
+            var userList = new List<object>();
+
+            foreach (var user in users)
+            {
+                var roles = await _userManager.GetRolesAsync(user);
+
+                userList.Add(new
                 {
                     user.Id,
                     user.UserName,
                     user.Email,
                     user.FullName,
                     user.IsActive,
-                    user.CreatedAt
-                }).ToListAsync();
+                    user.CreatedAt,
+                    Role = roles.FirstOrDefault() ?? string.Empty
+                });
+            }
 
-            return Ok(users);
+            return Ok(userList);
         }
 
         [HttpPost]

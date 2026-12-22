@@ -76,6 +76,7 @@ namespace AideaInventoryMng.Web
             builder.Services.AddScoped<StocksService>();
             builder.Services.AddScoped<StocktakesService>();
             builder.Services.AddScoped<DashboardService>();
+            builder.Services.AddScoped<UsersService>();
 
             var app = builder.Build();
 
