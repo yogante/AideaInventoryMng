@@ -49,7 +49,7 @@
 
 @code {
 	[SupplyParameterFromQuery(Name = "error")]
-	private string? Error { get; set; }
+	public string? Error { get; set; }
 
 	private string? ErrorMessage => Error switch
 	{
