@@ -32,6 +32,7 @@ namespace AideaInventoryMng.Web
                     options.SlidingExpiration = true;
                 });
 
+            builder.Services.AddControllersWithViews();
             builder.Services.AddAuthorization();
             builder.Services.AddCascadingAuthenticationState();
             builder.Services.AddHttpContextAccessor();
@@ -39,10 +40,6 @@ namespace AideaInventoryMng.Web
             // Cookie認証状態をBlazorに連携
             builder.Services.AddScoped<AuthenticationStateProvider,
                 ServerAuthenticationStateProvider>();
-
-            builder.Services.AddScoped<JwtAuthorizationHandler>();
-
-            builder.Services.AddScoped<AuthService>();
 
             // Razor Components
             builder.Services.AddRazorComponents()
@@ -52,15 +49,28 @@ namespace AideaInventoryMng.Web
             var apiBaseUrl = builder.Configuration["WEB_API_BASE_URL"]
                 ?? "https://localhost:7139/";
 
-            builder.Services.AddHttpClient("ApiClient", client =>
+            // ログイン用（JWT認証Handlerなし）
+            builder.Services.AddHttpClient("LoginApiClient", client =>
             {
                 client.BaseAddress = new Uri(apiBaseUrl);
-            })
-            .AddHttpMessageHandler<JwtAuthorizationHandler>();
+            });
 
+            // 通常のAPI通信（Blazorの認証状態からJWTを付与）
             builder.Services.AddScoped(sp =>
-                sp.GetRequiredService<IHttpClientFactory>()
-                    .CreateClient("ApiClient"));
+            {
+                var authProvider =
+                sp.GetRequiredService<AuthenticationStateProvider>();
+
+                var handler = new JwtAuthorizationHandler(authProvider)
+                {
+                    InnerHandler = new HttpClientHandler()
+                };
+
+                return new HttpClient(handler)
+                {
+                    BaseAddress = new Uri(apiBaseUrl)
+                };
+            });
 
             builder.Services.AddScoped<ReservationsService>();
             builder.Services.AddScoped<StocksService>();
@@ -91,6 +101,7 @@ namespace AideaInventoryMng.Web
 
             app.UseAntiforgery();
 
+            app.MapControllers();
             app.MapStaticAssets();
             app.MapRazorComponents<App>()
                 .AddInteractiveServerRenderMode();

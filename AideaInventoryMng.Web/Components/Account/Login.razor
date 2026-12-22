@@ -10,6 +10,14 @@
 		<div class="card-body p-4">
 			<h3 class="text-center mb-4">在庫管理システム</h3>
 
+			@if (ErrorMessage != null)
+			{
+				<div class="alert alert-danger" role="alert">
+					@ErrorMessage
+				</div>
+				
+			}
+			
 			<form method="post" action="/auth/login">
 				<AntiforgeryToken />
 
@@ -18,6 +26,7 @@
 					<input type="email"
 						   name="Email"
 						   class="form-control"
+						   autocomplete="username"
 						   required />
 				</div>
 
@@ -39,4 +48,13 @@
 </div>
 
 @code {
+	[SupplyParameterFromQuery(Name = "error")]
+	private string? Error { get; set; }
+
+	private string? ErrorMessage => Error switch
+	{
+		"invalid" => "メールアドレスまたはパスワードが正しくありません。",
+		"api" => "認証サーバーとの通信に失敗しました。しばらくしてから再度お試しください。",
+		_ => null
+	};
 }

@@ -47,6 +47,8 @@ services:
       ASPNETCORE_ENVIRONMENT: Docker
       ASPNETCORE_HTTP_PORTS: 8080
       WEB_API_BASE_URL: ${WEB_API_BASE_URL}
+    volumes:
+      - data_protection_keys:/root/.aspnet/DataProtection-Keys
     ports:
       - "8080:8080"
     depends_on:
@@ -55,3 +57,4 @@ services:
 
 volumes:
   postgres_data:
+  data_protection_keys:

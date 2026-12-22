@@ -1,6 +1,5 @@
 ﻿@using Microsoft.AspNetCore.Components.Authorization
-@inject AideaInventoryMng.Web.Services.AuthService AuthService
-@inject NavigationManager Navigation
+
 <AuthorizeView>
     <Authorized Context="authState">
 
@@ -21,10 +20,12 @@
             <div class="px-3 py-2 border-bottom border-secondary">
                 <div class="small text-white-50">ログインユーザー</div>
                 <div>@authState.User.Identity?.Name</div>
-                <button class="btn btn-outline-light btn-sm mt-2"
-                        @onclick="Logout">
-                    ログアウト
-                </button>
+                <form method="post" action="/auth/logout">
+                    <AntiforgeryToken />
+                    <button class="btn btn-outline-light btn-sm mt-2">
+                        ログアウト
+                    </button>
+                </form>
             </div>
 
             <!-- メニュー -->
@@ -118,23 +119,5 @@
             </div>
 
         </div>
-
-
-
-
     </Authorized>
-
 </AuthorizeView>
-
-
-
-
-
-
-@code {
-    private void Logout()
-    {
-        AuthService.Logout();
-        Navigation.NavigateTo("/login");
-    }
-}
