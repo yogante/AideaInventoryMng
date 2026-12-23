@@ -181,7 +181,7 @@ else if (stocktake != null)
             isLoading = true;
             errorMessage = null;
 
-            warehouses = await StocksService.GetWarehousesAsync();
+            warehouses = await StocksService.GetWarehousesAsync() ?? new List<WarehouseResponse>();
 
             stocktake = await StocktakesService.GetStocktakeDetailAsync(Id);
 

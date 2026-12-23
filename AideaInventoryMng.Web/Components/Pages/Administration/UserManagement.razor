@@ -1,0 +1,384 @@
+﻿@page "/user-management"
+@using AideaInventoryMng.Web.Models.DTO.Users
+@using AideaInventoryMng.Web.Services
+@attribute [Authorize(Roles ="Admin")]
+
+@inject UsersService UsersService
+
+<PageTitle>ユーザー管理</PageTitle>
+
+<div class="container-fluid">
+	<div class="d-flex justify-content-between align-items-center mb-4">
+		<h1>ユーザー管理</h1>
+		<button class="btn btn-primary" @onclick="ShowCreateForm">
+			新規ユーザー登録
+		</button>
+	</div>
+
+	@if (showCreateForm)
+	{
+		<div class="card mb-4">
+			<div class="card-header">
+				<h5 class="mb-0">新規ユーザー登録</h5>
+			</div>
+
+			<div class="card-body">
+				<EditForm Model="createRequest"
+					OnValidSubmit="CreateUserAsync">
+
+					<DataAnnotationsValidator />
+					<ValidationSummary />
+
+					<div class="mb-3">
+						<label class="form-label">氏名</label>
+						<InputText class="form-control"
+									@bind-Value="createRequest.FullName" />
+						<ValidationMessage For="@(() => createRequest.FullName)" />
+					</div>
+
+					<div class="mb-3">
+						<label class="form-label">メールアドレス</label>
+						<InputText type="email" 
+							class="form-control"
+							@bind-Value="createRequest.Email" />
+						<ValidationMessage For="@(()=> createRequest.Email)" />
+					</div>
+
+					<div class="mb-3">
+						<label class="form-label">パスワード</label>
+						<InputText type="password"
+							class="form-control"
+							@bind-Value="createRequest.Password" />
+						<ValidationMessage For="@(() => createRequest.Password)" />
+					</div>
+
+					<div class="mb-3">
+						<label class ="form-label">ロール</label>
+						<InputSelect class="form-select"
+								   @bind-Value="createRequest.Role">
+							<option value="User">User</option>
+							<option value="Admin">Admin</option>
+						</InputSelect>
+					</div>
+
+					<button type="submit"
+							class="btn btn-primary me-2"
+							disabled="@isProcessing">
+						登録
+					</button>
+
+					<button type="button"
+							class="btn btn-secondary"
+							@onclick="CancelCreate"
+							disabled="@isProcessing">
+						キャンセル
+					</button>
+				</EditForm>
+			</div>
+		</div>
+	}
+
+
+
+    @if (!string.IsNullOrWhiteSpace(message))
+    {
+        <div class="alert alert-success">@message</div>
+    }
+
+    @if (!string.IsNullOrWhiteSpace(errorMessage))
+    {
+        <div class="alert alert-danger">@errorMessage</div>
+    }
+
+    @if (isLoading)
+    {
+        <p>読み込み中...</p>
+    }
+    else
+    {
+        <div class="table-responsive">
+            <table class="table table-striped table-hover align-middle">
+                <thead class="table-dark">
+                    <tr>
+                        <th>氏名</th>
+                        <th>メールアドレス</th>
+                        <th>ロール</th>
+                        <th>状態</th>
+                        <th>登録日時</th>
+                        <th>操作</th>
+                    </tr>
+                </thead>
+
+                <tbody>
+                    @foreach(var user in users)
+                    {
+                        <tr>
+                            <td>@user.FullName</td>
+                            <td>@user.Email</td>
+                            <td>
+                                <select class="form-select form-select-sm"
+                                    value="@user.Role"
+                                    disabled="@isProcessing"
+                                    @onchange="args => ChangeRoleAsync(user, args.Value?.ToString())">
+                                    <option value="User">User</option>
+                                    <option value="Admin">Admin</option>
+                                </select>
+                            </td>
+                            <td>
+                                @if (user.IsActive)
+                                {
+                                    <span class="badge bg-success">有効</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-secondary">無効</span>
+                                }
+                            </td>
+                            <td>@user.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd HH:mm")</td>
+                            <td>
+                                <button class="btn btn-sm @(user.IsActive ? "btn-outline-danger" : "btn-outline-success")"
+                                        disabled="@isProcessing"
+                                        @onclick="() => ChangeStatusAsync(user)">
+                                    @(user.IsActive ? "無効化" :"有効化")
+                                </button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+
+            </table>
+        </div>
+    }
+</div>
+
+@code {
+	private List<UserResponse> users = new();
+	private CreateUserRequest createRequest = new();
+
+	private bool isLoading = true;
+	private bool isProcessing;
+	private bool showCreateForm;
+
+	private string? message;
+	private string? errorMessage;
+
+	protected override async Task OnInitializedAsync()
+	{
+		await LoadUsersAsync();
+	}
+
+	private async Task LoadUsersAsync()
+	{
+		isLoading = true;
+		errorMessage = null;
+
+		try
+		{
+			users = await UsersService.GetUsersAsync();
+		}
+		catch(Exception)
+		{
+			errorMessage = "ユーザー一覧の取得に失敗しました。";
+		}
+		finally
+		{
+			isLoading = false;
+		}
+
+	}
+
+	private void ShowCreateForm()
+	{
+		message = null;
+		errorMessage = null;
+		createRequest = new CreateUserRequest();
+		showCreateForm = true;
+	}
+
+	private void CancelCreate()
+	{
+		showCreateForm = false;
+	}
+	private async Task ChangeStatusAsync(UserResponse user)
+	{
+		isProcessing = true;
+		message = null;
+		errorMessage = null;
+
+		try
+		{
+			using var response = await UsersService.UpdateUserStatusAsync(
+			user.Id,
+			new UpdateUserStatusRequest { IsActive = !user.IsActive });
+
+			if (response.IsSuccessStatusCode)
+			{
+				message = $"{user.FullName} の状態を変更しました。";
+				await LoadUsersAsync();
+			}
+			else
+			{
+				errorMessage = await GetApiErrorMessageAsync(response);
+			}
+
+		}
+		catch (Exception)
+		{
+			errorMessage = "ユーザー状態の変更に失敗しました。";
+		}
+		finally
+		{
+			isProcessing = false;
+		}
+	}
+
+
+
+	private async Task ChangeRoleAsync(UserResponse user, string? role)
+	{
+		if (string.IsNullOrWhiteSpace(role) || role == user.Role)
+		{
+			return;
+		}
+
+		isProcessing = true;
+		message = null;
+		errorMessage = null;
+
+		try
+		{
+			using var response = await UsersService.UpdateUserRoleAsync(
+				user.Id,
+				new UpdateUserRoleRequest { Role = role });
+			if (response.IsSuccessStatusCode)
+			{
+				message = $"{user.FullName} のロールを変更しました。";
+				await LoadUsersAsync();
+			}
+			else
+			{
+				errorMessage = await GetApiErrorMessageAsync(response);
+			}
+		}
+		catch (Exception)
+		{
+			errorMessage = "ロール変更に失敗しました。";
+
+		}
+		finally
+		{
+			isProcessing = false;
+		}
+
+	}
+	private async Task CreateUserAsync()
+	{
+		isProcessing = true;
+		message = null;
+		errorMessage = null;
+
+		try
+		{
+			using var response = await UsersService.CreateUserAsync(createRequest);
+
+			if (response.IsSuccessStatusCode)
+			{
+				message = $"{createRequest.FullName} を登録しました。";
+				showCreateForm = false;
+				createRequest = new CreateUserRequest();
+
+				await LoadUsersAsync();
+			}
+			else
+			{
+				errorMessage = await GetApiErrorMessageAsync(response);
+			}
+		}
+		catch (Exception)
+		{
+			errorMessage = "ユーザー登録に失敗しました。";
+		}
+		finally
+		{
+			isProcessing = false;
+		}
+	}
+
+	private async Task<string> GetApiErrorMessageAsync(
+	HttpResponseMessage response)
+	{
+		var content = await response.Content.ReadAsStringAsync();
+
+		if (!string.IsNullOrWhiteSpace(content))
+		{
+			try
+			{
+				using var json = System.Text.Json.JsonDocument.Parse(content);
+				var root = json.RootElement;
+
+				if (root.TryGetProperty("message", out var message))
+				{
+					var messageText = ExtractErrorMessage(message);
+
+					if (!string.IsNullOrWhiteSpace(messageText))
+					{
+						return messageText;
+					}
+				}
+
+				if (root.TryGetProperty("errors", out var errors))
+				{
+					var errorText = ExtractErrorMessage(errors);
+
+					if (!string.IsNullOrWhiteSpace(errorText))
+					{
+						return errorText;
+					}
+				}
+			}
+			catch (System.Text.Json.JsonException)
+			{
+				// JSON以外のレスポンスの場合はHTTPステータスを表示する
+			}
+		}
+
+		return $"処理に失敗しました。(HTTP {(int)response.StatusCode})";
+	}
+
+	private static string? ExtractErrorMessage(
+		System.Text.Json.JsonElement element)
+	{
+		switch (element.ValueKind)
+		{
+			case System.Text.Json.JsonValueKind.String:
+				return element.GetString();
+
+			case System.Text.Json.JsonValueKind.Object:
+				foreach (var property in element.EnumerateObject())
+				{
+					var result = ExtractErrorMessage(property.Value);
+
+					if (!string.IsNullOrWhiteSpace(result))
+					{
+						return result;
+					}
+				}
+				break;
+
+			case System.Text.Json.JsonValueKind.Array:
+				foreach (var item in element.EnumerateArray())
+				{
+					var result = ExtractErrorMessage(item);
+
+					if (!string.IsNullOrWhiteSpace(result))
+					{
+						return result;
+					}
+				}
+				break;
+		}
+
+		return null;
+	}
+
+}

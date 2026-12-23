@@ -284,12 +284,14 @@
 
         try
         {
-            _dashboard = await DashboardService.GetDashboardAsync();
+            var dashboard = await DashboardService.GetDashboardAsync();
 
-            if (_dashboard is null)
+            if (dashboard is null)
             {
                 _errorMessage = "Dashboardデータを取得できませんでした。";
+                return;
             }
+            _dashboard = dashboard;
         }
         catch (HttpRequestException)
         {

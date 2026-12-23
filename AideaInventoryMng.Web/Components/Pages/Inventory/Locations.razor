@@ -1,4 +1,4 @@
-﻿@page "/locations"
+@page "/locations"
 @attribute [Authorize]
 
 @using System.Text.Json
@@ -596,7 +596,8 @@
 
         var request = new CreateLocationRequest
         {
-            WarehouseId = _selectedWarehouseId.Value,
+            WarehouseId = _selectedWarehouseId
+            ?? throw new InvalidOperationException("倉庫が選択されていません。"),
             LocationCode = _locationCode.Trim(),
             LocationName = _locationName.Trim()
         };

@@ -713,7 +713,8 @@
                 ProductCode = _productCode,
                 Name = _productName,
                 Description = null,
-                Price = _price.Value,
+                Price = _price
+                ?? throw new InvalidOperationException("単価が入力されていません。"),
                 Unit = _unit,
                 MinStockQuantity = _minStockQuantity
             };

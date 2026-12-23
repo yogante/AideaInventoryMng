@@ -1,10 +1,10 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY AideaInventoryMng.Web/AideaInventoryMng.Web.csproj AideaInventoryMng.Web/
+COPY AideaInventoryMng.Web/ AideaInventoryMng.Web/
+
 RUN dotnet restore AideaInventoryMng.Web/AideaInventoryMng.Web.csproj
 
-COPY AideaInventoryMng.Web/ AideaInventoryMng.Web/
 RUN dotnet publish AideaInventoryMng.Web/AideaInventoryMng.Web.csproj \
     -c Release \
     -o /app/publish \
