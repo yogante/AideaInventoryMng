@@ -59,7 +59,10 @@ jobs:
           Jwt__Issuer: AideaInventoryMng-CI
           Jwt__Audience: AideaInventoryMng-CI-Tests
           Jwt__ExpirationMinutes: 30
-      
+          BootstrapAdmin__Email: ${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}
+          BootstrapAdmin__Password: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
+          BootstrapAdmin__FullName: ${{ secrets.BOOTSTRAP_ADMIN_FULLNAME }}
+
       - name: Test
         env:
           ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=aidea_inventory_test_db;Username=postgres;Password=postgres"
@@ -67,6 +70,10 @@ jobs:
           Jwt__Issuer: "AideaInventoryMng-CI"
           Jwt__Audience: "AideaInventoryMng-CI-Tests"
           Jwt__ExpirationMinutes: "30"
+          BootstrapAdmin__Email: ${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}
+          BootstrapAdmin__Password: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
+          BootstrapAdmin__FullName: ${{ secrets.BOOTSTRAP_ADMIN_FULLNAME }}
+          
         run: dotnet test AideaInventoryMng.slnx --configuration Release --no-build --logger "console;verbosity=normal"
 
       - name: Build API Docker Image
