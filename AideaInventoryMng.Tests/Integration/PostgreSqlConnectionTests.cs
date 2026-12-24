@@ -9,19 +9,7 @@ namespace AideaInventoryMng.Tests.Integration
         [Fact]
         public async Task PostgreSQL_TestDb_CanConnect()
         {
-            //Arrange
-            var configuration = new ConfigurationBuilder()
-                .AddUserSecrets<PostgreSqlConnectionTests>()
-                .Build();
-
-            var connectionString =
-                configuration.GetConnectionString("DefaultConnection");
-
-            if (string.IsNullOrWhiteSpace(connectionString))
-            {
-                throw new InvalidOperationException(
-                    "テストDBの接続文字列が設定されていません。");
-            }
+            var connectionString = TestConfiguration.GetConnectionString();
 
             // テストDB以外への接続を防止
             var connectionInfo =

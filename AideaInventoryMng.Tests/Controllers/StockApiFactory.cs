@@ -1,5 +1,4 @@
 ﻿
-using System;
 using System.Collections.Generic;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
@@ -10,7 +9,6 @@ using Microsoft.AspNetCore.Authentication;
 using AideaInventoryMng.Data;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using Npgsql;
 
 namespace AideaInventoryMng.Tests.Controllers
 {
@@ -20,27 +18,7 @@ namespace AideaInventoryMng.Tests.Controllers
 
         public StockApiFactory()
         {
-            // User Secretsからローカル用接続情報を取得
-            var configuration = new ConfigurationBuilder()
-                .AddUserSecrets<StockApiFactory>()
-                .Build();
-
-            // CIでは環境変数、ローカルではUser Secretsを使用
-            _connectionString =
-                Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
-                ?? configuration.GetConnectionString("DefaultConnection")
-                ?? throw new InvalidOperationException(
-                    "テストDBの接続文字列が設定されていません。");
-
-            // 誤って開発DBに接続しないための安全確認
-            var connectionInfo =
-                new NpgsqlConnectionStringBuilder(_connectionString);
-
-            if (connectionInfo.Database != "aidea_inventory_test_db")
-            {
-                throw new InvalidOperationException(
-                    "APIテストではaidea_inventory_test_dbのみ使用できます。");
-            }
+            _connectionString = TestConfiguration.GetConnectionString();
         }
 
         protected override void ConfigureWebHost(IWebHostBuilder builder)
@@ -48,12 +26,21 @@ namespace AideaInventoryMng.Tests.Controllers
             // API起動時の接続先をテストDBに上書き
             builder.ConfigureAppConfiguration((context, configBuilder) =>
             {
-                configBuilder.AddInMemoryCollection(
-                    new Dictionary<string, string?>
-                    {
-                        ["ConnectionStrings:DefaultConnection"] =
+                var testSettings = new Dictionary<string, string?>
+                {
+                    ["ConnectionStrings:DefaultConnection"] =
                             _connectionString
-                    });
+                };
+
+                // CIでは環境変数、ローカルではUser Secretsを使用。
+                // 未設定ならAPI本来のappsettings.json等の設定を利用する。
+                AddJwtSetting(testSettings, "Jwt:Key");
+                AddJwtSetting(testSettings, "Jwt:Issuer");
+                AddJwtSetting(testSettings, "Jwt:Audience");
+                AddJwtSetting(testSettings, "Jwt:ExpirationMinutes");
+
+                configBuilder.AddInMemoryCollection(testSettings);
+
             });
 
             // テスト専用のサービス設定
@@ -79,12 +66,24 @@ namespace AideaInventoryMng.Tests.Controllers
                     options.DefaultForbidScheme =
                         TestAuthHandler.SchemeName;
                 })
-                    .AddScheme<
-                        AuthenticationSchemeOptions,
-                        TestAuthHandler>(
-                        TestAuthHandler.SchemeName,
-                        options => { });
+                .AddScheme<
+                    AuthenticationSchemeOptions,
+                    TestAuthHandler>(
+                    TestAuthHandler.SchemeName,
+                    options => { });
             });
+        }
+
+        private static void AddJwtSetting(
+            Dictionary<string, string?> settings,
+            string key)
+        {
+            var value = TestConfiguration.GetOptionalSetting(key);
+
+            if (!string.IsNullOrWhiteSpace(value))
+            {
+                settings[key] = value;
+            }
         }
     }
 }

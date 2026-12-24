@@ -15,29 +15,7 @@ namespace AideaInventoryMng.Tests.Integration
         [Fact]
         public async Task SeedAsync_CreatesAdminAndUserRoles_WithoutDuplicates()
         {
-            // テストプロジェクトのUser Secretsから接続情報を取得
-            var configuration = new ConfigurationBuilder()
-                .AddUserSecrets<IdentityRoleSeederTests>()
-                .Build();
-
-            var connectionString =
-                configuration.GetConnectionString("DefaultConnection");
-
-            if (string.IsNullOrWhiteSpace(connectionString))
-            {
-                throw new InvalidOperationException(
-                    "テストDBの接続文字列が設定されていません。");
-            }
-
-            // DB接続前に接続先を検証
-            var connectionInfo =
-                new NpgsqlConnectionStringBuilder(connectionString);
-
-            if (connectionInfo.Database != "aidea_inventory_test_db")
-            {
-                throw new InvalidOperationException(
-                    "テストではaidea_inventory_test_dbのみ使用できます。");
-            }
+            var connectionString = TestConfiguration.GetConnectionString();
 
             var services = new ServiceCollection();
 

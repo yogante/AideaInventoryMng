@@ -14,9 +14,8 @@ namespace AideaInventoryMng.Tests.Integration
         [Fact]
         public async Task Stock_NegativeQuantity_IsRejectedByDb()
         {
-            //Arrange
-            var connectionString = GetTestConnectionString();
-            Assert.False(string.IsNullOrWhiteSpace(connectionString));
+            // Arrange
+            var connectionString = TestConfiguration.GetConnectionString();
 
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseNpgsql(connectionString)
@@ -84,7 +83,9 @@ namespace AideaInventoryMng.Tests.Integration
         [Fact]
         public async Task Stock_NegativeReservedQuantity_IsRejectedByDb()
         {
-            var connectionString = GetTestConnectionString();
+            // Arrange
+            var connectionString = TestConfiguration.GetConnectionString();
+
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseNpgsql(connectionString)
                 .Options;
@@ -115,8 +116,7 @@ namespace AideaInventoryMng.Tests.Integration
         [Fact]
         public async Task Stock_ReservedQuantityGreaterThanQuantity_IsRejectedByDb()
         {
-            var connectionString = GetTestConnectionString();
-            var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            var connectionString = TestConfiguration.GetConnectionString(); var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseNpgsql(connectionString)
                 .Options;
 
@@ -148,7 +148,8 @@ namespace AideaInventoryMng.Tests.Integration
         public async Task Stock_InvalidVersion_IsRejectedByDb()
         {
             // Arrange
-            var connectionString = GetTestConnectionString();
+            var connectionString = TestConfiguration.GetConnectionString();
+
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseNpgsql(connectionString)
                 .Options;
@@ -188,7 +189,8 @@ namespace AideaInventoryMng.Tests.Integration
         public async Task Stock_DuplicateProductAndLocation_IsRejectedByDb()
         {
             // Arrange
-            var connectionString = GetTestConnectionString();
+            var connectionString = TestConfiguration.GetConnectionString(); 
+
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                .UseNpgsql(connectionString)
                .Options;
@@ -240,7 +242,8 @@ namespace AideaInventoryMng.Tests.Integration
         public async Task Stock_ConcurrentUpdateWithOldVersion_ThrowsConcurrencyException()
         {
             // Arrange
-            var connectionString = GetTestConnectionString();
+            var connectionString = TestConfiguration.GetConnectionString();
+            
             var options = new DbContextOptionsBuilder<ApplicationDbContext>()
                 .UseNpgsql(connectionString)
                 .Options;
@@ -291,38 +294,9 @@ namespace AideaInventoryMng.Tests.Integration
 
             // Assert
             Assert.NotNull(exception);
-
         }
 
-        private static string GetTestConnectionString()
-        {
-            var configuration = new ConfigurationBuilder()
-                .AddUserSecrets<StockCheckConstraintTests>()
-                .Build();
-
-            var connectionString =
-                configuration.GetConnectionString("DefaultConnection");
-
-            if (string.IsNullOrWhiteSpace(connectionString))
-            {
-                throw new InvalidOperationException(
-                    "テストDBの接続文字列が設定されていません。");
-            }
-
-            var connectionInfo =
-                new NpgsqlConnectionStringBuilder(connectionString);
-
-            if (connectionInfo.Database != "aidea_inventory_test_db")
-            {
-                throw new InvalidOperationException(
-                    "テストではaidea_inventory_test_dbのみ使用できます。");
-            }
-
-            return connectionString;
-        }
     }
-
-
 
 }
 

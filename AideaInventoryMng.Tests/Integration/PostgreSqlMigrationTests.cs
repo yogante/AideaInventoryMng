@@ -12,19 +12,8 @@ namespace AideaInventoryMng.Tests.Integration
         [Fact]
         public async Task PostgreSQL_TestDbCanApplyMigrations()
         {
-            //Arrange
-            var configuration = new ConfigurationBuilder()
-                .AddUserSecrets<PostgreSqlMigrationTests>()
-                .Build();
-
-            var connectionString =
-                configuration.GetConnectionString("DefaultConnection");
-
-            if (string.IsNullOrWhiteSpace(connectionString))
-            {
-                throw new InvalidOperationException(
-                    "テストDBの接続文字列が設定されていません。");
-            }
+            // Arrange
+            var connectionString = TestConfiguration.GetConnectionString();
 
             // テストDB以外への接続を防止
             var connectionInfo =
