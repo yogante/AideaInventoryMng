@@ -1,3 +1,4 @@
+
 name: CI
 
 on:
@@ -32,9 +33,6 @@ jobs:
           --health-timeout 5s
           --health-retries 5
 
-    env:
-      ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=aidea_inventory_test_db;Username=postgres;Password=postgres"
-
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -51,6 +49,12 @@ jobs:
         run: dotnet build AideaInventoryMng.slnx --configuration Release --no-restore
 
       - name: Test
+        env:
+          ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=aidea_inventory_test_db;Username=postgres;Password=postgres"
+          Jwt__Key: "Q0ktVGVzdC1LZXktRm9yLUdpdEh1Yi1BY3Rpb25zLU9ubHktMjAyNi0zMkJ5dGVzLU1pbmltdW0h"
+          Jwt__Issuer: "AideaInventoryMng-CI"
+          Jwt__Audience: "AideaInventoryMng-CI-Tests"
+          Jwt__ExpirationMinutes: "30"
         run: dotnet test AideaInventoryMng.slnx --configuration Release --no-build --logger "console;verbosity=normal"
 
       - name: Build API Docker Image
