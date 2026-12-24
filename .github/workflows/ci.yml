@@ -48,6 +48,18 @@ jobs:
       - name: Build
         run: dotnet build AideaInventoryMng.slnx --configuration Release --no-restore
 
+      - name: Install EF Core CLI
+        run: dotnet tool install dotnet-ef --tool-path ./.dotnet/tools --version 10.0.16
+
+      - name: Apply Database Migrations
+        run: ./.dotnet/tools/dotnet-ef database update --project AideaInventoryMng/AideaInventoryMng.csproj --startup-project AideaInventoryMng/AideaInventoryMng.csproj --configuration Release
+        env:
+          ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=aidea_inventory_test_db;Username=postgres;Password=postgres
+          Jwt__Key: Q0ktVGVzdC1LZXktRm9yLUdpdEh1Yi1BY3Rpb25zLU9ubHktMjAyNi0zMkJ5dGVzLU1pbmltdW0h
+          Jwt__Issuer: AideaInventoryMng-CI
+          Jwt__Audience: AideaInventoryMng-CI-Tests
+          Jwt__ExpirationMinutes: 30
+      
       - name: Test
         env:
           ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=aidea_inventory_test_db;Username=postgres;Password=postgres"
