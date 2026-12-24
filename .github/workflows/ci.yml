@@ -54,14 +54,26 @@ jobs:
       - name: Apply Database Migrations
         run: ./.dotnet/tools/dotnet-ef database update --project AideaInventoryMng/AideaInventoryMng.csproj --startup-project AideaInventoryMng/AideaInventoryMng.csproj --configuration Release
         env:
-          ConnectionStrings__DefaultConnection: Host=localhost;Port=5432;Database=aidea_inventory_test_db;Username=postgres;Password=postgres
-          Jwt__Key: Q0ktVGVzdC1LZXktRm9yLUdpdEh1Yi1BY3Rpb25zLU9ubHktMjAyNi0zMkJ5dGVzLU1pbmltdW0h
-          Jwt__Issuer: AideaInventoryMng-CI
-          Jwt__Audience: AideaInventoryMng-CI-Tests
+          ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=aidea_inventory_test_db;Username=postgres;Password=postgres"
+          Jwt__Key: "Q0ktVGVzdC1LZXktRm9yLUdpdEh1Yi1BY3Rpb25zLU9ubHktMjAyNi0zMkJ5dGVzLU1pbmltdW0h"
+          Jwt__Issuer: "AideaInventoryMng-CI"
+          Jwt__Audience: "AideaInventoryMng-CI-Tests"
           Jwt__ExpirationMinutes: 30
           BootstrapAdmin__Email: ${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}
           BootstrapAdmin__Password: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
           BootstrapAdmin__FullName: ${{ secrets.BOOTSTRAP_ADMIN_FULLNAME }}
+
+      - name: Validate Bootstrap Admin Settings
+        shell: bash
+        env:
+          BootstrapAdmin__Email: ${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}
+          BootstrapAdmin__Password: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
+          BootstrapAdmin__FullName: ${{ secrets.BOOTSTRAP_ADMIN_FULLNAME }}
+        run: |
+          test -n "$BootstrapAdmin__Email" || (echo "BOOTSTRAP_ADMIN_EMAIL is missing"; exit 1)
+          test -n "$BootstrapAdmin__Password" || (echo "BOOTSTRAP_ADMIN_PASSWORD is missing"; exit 1)
+          test -n "$BootstrapAdmin__FullName" || (echo "BOOTSTRAP_ADMIN_FULLNAME is missing"; exit 1)
+          echo "Bootstrap Admin settings are available."
 
       - name: Test
         env:
@@ -73,7 +85,7 @@ jobs:
           BootstrapAdmin__Email: ${{ secrets.BOOTSTRAP_ADMIN_EMAIL }}
           BootstrapAdmin__Password: ${{ secrets.BOOTSTRAP_ADMIN_PASSWORD }}
           BootstrapAdmin__FullName: ${{ secrets.BOOTSTRAP_ADMIN_FULLNAME }}
-          
+
         run: dotnet test AideaInventoryMng.slnx --configuration Release --no-build --logger "console;verbosity=normal"
 
       - name: Build API Docker Image
