@@ -334,3 +334,9 @@ CSSをBootstrap方式に改修
 - Docker上でのユーザー管理画面の修正し、実装
 - Docker 上でのWebプロジェクトの警告５件解消
 - Docker上でのxUnit  テスト全体OKに
+
+12/24(木)
+- GitHub のGithubActionでCIとCDを設定する
+　（JWT設定をActionに対応するよう補正、GitHub Secret にAdminの設定を保存、ActionにてDocker コンテナの作成しDeployさせる）
+- CIのときのテストをすべて通るようにC#コードの補正を行う
+- AWSでの料金設定を行う
