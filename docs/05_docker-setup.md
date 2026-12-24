@@ -167,13 +167,13 @@ ENTRYPOINT \["dotnet", "AideaInventoryMng.dll"]
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
 
-COPY AideaInventoryMng.Web/AideaInventoryMng.Web.csproj AideaInventoryMng.Web/
+COPY AideaInventoryMng.Web/ AideaInventoryMng.Web/
+
 RUN dotnet restore AideaInventoryMng.Web/AideaInventoryMng.Web.csproj
 
-COPY AideaInventoryMng.Web/ AideaInventoryMng.Web/
-RUN dotnet publish AideaInventoryMng.Web/AideaInventoryMng.Web.csproj \\
-    -c Release \\
-    -o /app/publish \\
+RUN dotnet publish AideaInventoryMng.Web/AideaInventoryMng.Web.csproj \
+    -c Release \
+    -o /app/publish \
     --no-restore
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
@@ -181,10 +181,10 @@ WORKDIR /app
 
 COPY --from=build /app/publish .
 
-ENV ASPNETCORE\_HTTP\_PORTS=8080
+ENV ASPNETCORE_HTTP_PORTS=8080
 EXPOSE 8080
 
-ENTRYPOINT \["dotnet", "AideaInventoryMng.Web.dll"]
+ENTRYPOINT ["dotnet", "AideaInventoryMng.Web.dll"]
 ```
 
 注：実際のWebアセンブリ名が異なる場合は、Webプロジェクトの `.csproj` の `AssemblyName` / `TargetName` に合わせてENTRYPOINTを修正する。

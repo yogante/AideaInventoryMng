@@ -20,13 +20,15 @@ namespace AideaInventoryMng.Tests.Controllers
 
         public StockApiFactory()
         {
-            // テストプロジェクトのUser Secretsから接続情報を取得
+            // User Secretsからローカル用接続情報を取得
             var configuration = new ConfigurationBuilder()
                 .AddUserSecrets<StockApiFactory>()
                 .Build();
 
+            // CIでは環境変数、ローカルではUser Secretsを使用
             _connectionString =
-                configuration.GetConnectionString("DefaultConnection")
+                Environment.GetEnvironmentVariable("ConnectionStrings__DefaultConnection")
+                ?? configuration.GetConnectionString("DefaultConnection")
                 ?? throw new InvalidOperationException(
                     "テストDBの接続文字列が設定されていません。");
 

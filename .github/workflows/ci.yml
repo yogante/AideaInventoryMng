@@ -1,0 +1,60 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - "**"
+
+  pull_request:
+    branches:
+      - master
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    name: Build and Test
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_DB: aidea_inventory_test_db
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d aidea_inventory_test_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      ConnectionStrings__DefaultConnection: "Host=localhost;Port=5432;Database=aidea_inventory_test_db;Username=postgres;Password=postgres"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Restore
+        run: dotnet restore AideaInventoryMng.slnx
+
+      - name: Build
+        run: dotnet build AideaInventoryMng.slnx --configuration Release --no-restore
+
+      - name: Test
+        run: dotnet test AideaInventoryMng.slnx --configuration Release --no-build --logger "console;verbosity=normal"
+
+      - name: Build API Docker Image
+        run: docker build -f AideaInventoryMng/Dockerfile -t aidea-api:ci .
+
+      - name: Build Web Docker Image
+        run: docker build -f AideaInventoryMng.Web/Dockerfile -t aidea-web:ci .
